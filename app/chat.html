@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Delivery chat</title>
+<style>body{font:16px system-ui;max-width:480px;margin:auto;padding:12px;background:#e9efe9;color:#111}p{padding:10px;border-radius:8px;background:#fff}p.customer{background:#d2f4c4;margin-left:40px}input{width:75%;padding:10px}button{padding:10px}</style>
+<div id="log"></div><input id="t" aria-label="Message"><button onclick="send()">Send</button>
+<script>
+const url='/api/chat/'+location.pathname.split('/').pop();
+function draw(d){log.replaceChildren(...d.timeline.map(e=>{const p=document.createElement('p');p.className=e.who;p.textContent=e.text;return p}))}
+const load=()=>fetch(url).then(r=>r.json()).then(draw);
+async function send(){const text=t.value.trim();if(!text)return;t.value='';draw(await(await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text})})).json())}
+t.onkeydown=e=>{if(e.key==='Enter')send()};load();setInterval(load,5000)
+</script>

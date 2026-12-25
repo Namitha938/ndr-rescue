@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NDR desk</title>
+<style>body{font:14px system-ui;margin:16px;color:#14213d;background:#fff}table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #ddd;padding:6px;cursor:pointer}#m{font-size:18px;margin:12px 0}pre{white-space:pre-wrap;background:#f1f3f7;padding:10px}</style>
+<h1>NDR desk</h1><input id="f" placeholder="Filter by AWB, brand, reason, status"><div id="m"></div><div style="overflow-x:auto"><table id="list"></table></div>
+<div id="d" hidden><h2 id="h"></h2><a id="link" target="_blank">Open customer chat</a><pre id="log"></pre><input id="r" placeholder="Reply as agent"><button onclick="take()">Take over / send</button></div>
+<script>
+let token=prompt('Ops token'),cur,data;
+const api=(p,o={})=>fetch('/api/ops'+p,{...o,headers:{'x-ops-token':token,'content-type':'application/json'}}).then(r=>{if(!r.ok)throw r.status;return r.json()});
+function draw(){const m=data.metrics;document.getElementById('m').textContent=`Contacted ${m.contacted}, resolved ${m.resolved}, rescued ${m.rescued_pct}%, average ${m.avg_minutes} min to resolve`;
+list.replaceChildren(...data.items.filter(x=>Object.values(x).join(' ').toLowerCase().includes(f.value.toLowerCase())).map(x=>{const tr=list.ownerDocument.createElement('tr');for(const k of ['awb','brand','reason','status','outcome']){const td=tr.insertCell();td.textContent=x[k]||''}tr.onclick=()=>open_(x.id);return tr}))}
+function show(c){cur=c.id;d.hidden=false;h.textContent=c.ndr.awb+' ('+c.status+')';link.href='/chat/'+c.id;log.textContent=c.timeline.map(e=>new Date(e.at*1000).toLocaleTimeString()+' '+e.who+': '+e.text).join('\n')}
+const open_=id=>api('/'+id).then(show);
+function take(){api('/'+cur,{method:'POST',body:JSON.stringify({text:r.value})}).then(c=>{r.value='';show(c);tick()})}
+function tick(){api('').then(x=>{data=x;draw()});if(cur)open_(cur)}
+f.oninput=draw;tick();setInterval(tick,5000)
+</script>
