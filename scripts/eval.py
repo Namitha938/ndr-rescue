@@ -19,11 +19,11 @@ async def main(path):
         c = {"ndr": {"address": {"city": s["city"]}}, "lang": "en", "status": "open", "pending": None}
         for turn in s["customer_turns"]: await handle(c, turn, t)
         want = NAMES.get(g["action"])
+        if want == "reattempt" and (today() + timedelta(days=g["day_offset"])).weekday() == 6: continue   # Sunday cannot be booked
         ok = [a for a, _ in t.writes] == ([want] if want else [])
         if ok and want == "address": ok = all(t.writes[0][1][k] == g[k] for k in ("line1", "landmark", "pincode"))
         if ok and want == "reattempt":
             d = today() + timedelta(days=g["day_offset"])
-            if d.weekday() == 6: continue   # gold date is a Sunday today: not bookable
             ok = t.writes[0][1]["date"] == str(d) and t.writes[0][1]["slot"] == g["slot"]
         score[g["action"]][0] += ok; score[g["action"]][1] += 1
     for k, (a, n) in score.items(): print(f"{k:16}{a}/{n}")

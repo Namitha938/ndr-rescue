@@ -28,6 +28,7 @@ def address(t):
     pins = re.findall(r"\b\d{5,7}\b", t)
     if pins: out["pincode"] = pins[-1]
     body = re.split(r"(?:full address:|address is|it is|पता गलत है।|address galat hai\.|முகவரி தவறு\.)", t, flags=re.I)[-1]
+    body = re.sub(r"^\s*(?:[^,.।\d\s]+\s+){3,}[^,.।\d\s]+[.।]\s*", "", body)  # drop an opening remark
     line = []
     for part in (p.strip(" .।") for p in body.split(",")):
         if not part or has(part, r"pin ?code|पिनकोड|பின்கோடு|^\D*\d{5,7}\D*$"): continue
