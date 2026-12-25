@@ -1,15 +1,1452 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NDR desk</title>
-<style>body{font:14px system-ui;margin:16px;color:#14213d;background:#fff}table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #ddd;padding:6px;cursor:pointer}#m{font-size:18px;margin:12px 0}pre{white-space:pre-wrap;background:#f1f3f7;padding:10px}</style>
-<h1>NDR desk</h1><input id="f" placeholder="Filter by AWB, brand, reason, status"><div id="m"></div><div style="overflow-x:auto"><table id="list"></table></div>
-<div id="d" hidden><h2 id="h"></h2><a id="link" target="_blank">Open customer chat</a><pre id="log"></pre><input id="r" placeholder="Reply as agent"><button onclick="take()">Take over / send</button></div>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NDR Rescue — Ops Console</title>
+<style>
+  :root {
+    --bg: #f5f7fa;
+    --surface: #ffffff;
+    --surface-muted: #f8fafc;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --ink: #0f172a;
+    --ink-secondary: #475569;
+    --ink-muted: #64748b;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-soft: #eff6ff;
+    --danger: #b91c1c;
+    --danger-bg: #fef2f2;
+    --danger-border: #fecaca;
+    --radius: 10px;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+    --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", "Noto Sans Tamil", "Nirmala UI", sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  [hidden] { display: none !important; }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  button, input, select, textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  /* Shared controls */
+  .input, .select, .textarea {
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 14px;
+    min-height: 38px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .input:hover, .select:hover, .textarea:hover {
+    border-color: #94a3b8;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border-radius: 8px;
+    padding: 8px 14px;
+    min-height: 38px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    white-space: nowrap;
+  }
+
+  .btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #ffffff;
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
+
+  .btn-secondary {
+    background: var(--surface);
+    color: var(--ink);
+    border-color: var(--border-strong);
+  }
+
+  .btn-secondary:hover:not(:disabled) {
+    background: var(--surface-muted);
+  }
+
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #ffffff;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.02em;
+    flex-shrink: 0;
+  }
+
+  /* Login Screen */
+  .login-screen {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    padding: 20px 16px;
+  }
+
+  .login-card {
+    width: 100%;
+    max-width: 400px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 28px 24px;
+    box-shadow: var(--shadow-md);
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .login-header {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .login-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .login-title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .login-desc {
+    margin: 0;
+    font-size: 14px;
+    color: var(--ink-secondary);
+  }
+
+  .login-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .field-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .field-group label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .field-group .input {
+    width: 100%;
+  }
+
+  .login-error {
+    background: var(--danger-bg);
+    color: var(--danger);
+    border: 1px solid var(--danger-border);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .login-submit {
+    width: 100%;
+    min-height: 40px;
+    font-size: 14px;
+  }
+
+  /* Dashboard */
+  .app {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .topbar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 16px;
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .brand-wrap {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .brand-title {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+  }
+
+  .brand-sub {
+    margin: 1px 0 0;
+    font-size: 12px;
+    color: var(--ink-muted);
+  }
+
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .sync-pill {
+    font-size: 12px;
+    color: var(--ink-muted);
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 10px;
+    white-space: nowrap;
+  }
+
+  .banner {
+    border-radius: var(--radius);
+    padding: 10px 14px;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    background: var(--danger-bg);
+    color: var(--danger);
+    border: 1px solid var(--danger-border);
+  }
+
+  /* Metrics */
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .metric-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    box-shadow: var(--shadow-sm);
+    min-width: 0;
+  }
+
+  .metric-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .metric-value {
+    margin-top: 6px;
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+  }
+
+  /* Filters */
+  .filters {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    box-shadow: var(--shadow-sm);
+    display: grid;
+    grid-template-columns: minmax(200px, 2fr) repeat(3, minmax(140px, 1fr)) auto;
+    gap: 12px;
+    align-items: end;
+  }
+
+  .filter-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .filter-field label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .filter-field .input,
+  .filter-field .select {
+    width: 100%;
+    font-size: 13px;
+  }
+
+  /* Workspace */
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(320px, 1fr) minmax(380px, 1.3fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .panel-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .panel-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .panel-count {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-muted);
+  }
+
+  /* Conversation List */
+  .list-scroll {
+    max-height: 620px;
+    overflow-y: auto;
+  }
+
+  .conv-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .conv-item + .conv-item {
+    border-top: 1px solid var(--border);
+  }
+
+  .conv-btn {
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: 0;
+    padding: 13px 16px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    transition: background-color 0.12s ease;
+  }
+
+  .conv-btn:hover {
+    background: var(--surface-muted);
+  }
+
+  .conv-btn[aria-current="true"] {
+    background: var(--accent-soft);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+
+  .conv-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .awb {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-weight: 700;
+    font-size: 13px;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+
+  .conv-reason {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+
+  .conv-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    font-size: 12px;
+    color: var(--ink-secondary);
+  }
+
+  /* Status badges (coloured + explicit text) */
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+
+  .status-badge::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .status-open {
+    color: #1d4ed8;
+    background: #eff6ff;
+    border-color: #bfdbfe;
+  }
+
+  .status-human {
+    color: #9a3412;
+    background: #fff7ed;
+    border-color: #fed7aa;
+  }
+
+  .status-resolved {
+    color: #15803d;
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+  }
+
+  .status-closed {
+    color: #475569;
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+  }
+
+  .status-opted_out {
+    color: #b91c1c;
+    background: #fef2f2;
+    border-color: #fecaca;
+  }
+
+  .tag-pill {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-secondary);
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 2px 7px;
+    overflow-wrap: anywhere;
+  }
+
+  /* Empty state */
+  .empty-state {
+    padding: 40px 20px;
+    text-align: center;
+    color: var(--ink-muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .empty-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .empty-desc {
+    margin: 0;
+    font-size: 13px;
+    max-width: 340px;
+  }
+
+  /* Detail view */
+  .detail-body {
+    display: flex;
+    flex-direction: column;
+    min-height: 480px;
+    max-height: 620px;
+  }
+
+  .detail-meta-bar {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--ink-secondary);
+  }
+
+  .detail-tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .chat-link {
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .chat-link:hover {
+    text-decoration: underline;
+  }
+
+  .timeline {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    background: var(--surface-muted);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .msg {
+    max-width: 85%;
+    padding: 10px 13px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    align-self: flex-start;
+    overflow-wrap: anywhere;
+  }
+
+  .msg-customer {
+    align-self: flex-start;
+    background: #ffffff;
+    border-color: var(--border-strong);
+  }
+
+  .msg-agent {
+    align-self: flex-end;
+    background: var(--accent-soft);
+    border-color: #bfdbfe;
+  }
+
+  .msg-system {
+    align-self: center;
+    max-width: 95%;
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    font-size: 12px;
+    color: var(--ink-secondary);
+    text-align: center;
+  }
+
+  .msg-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .msg-text {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    color: var(--ink);
+  }
+
+  /* Composer */
+  .composer {
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .opted-note {
+    background: var(--danger-bg);
+    border: 1px solid var(--danger-border);
+    color: var(--danger);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .reply-error {
+    color: var(--danger);
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .composer-row {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+  }
+
+  .textarea {
+    flex: 1;
+    min-width: 0;
+    resize: vertical;
+    min-height: 42px;
+    max-height: 130px;
+    line-height: 1.45;
+  }
+
+  .textarea:disabled {
+    background: #f1f5f9;
+    color: var(--ink-muted);
+    cursor: not-allowed;
+  }
+
+  /* Responsive */
+  @media (max-width: 960px) {
+    .metrics {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .filters {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .filters .filter-search {
+      grid-column: 1 / -1;
+    }
+    .workspace {
+      grid-template-columns: 1fr;
+    }
+    .list-scroll {
+      max-height: 360px;
+    }
+    .detail-body {
+      min-height: 380px;
+      max-height: none;
+    }
+    .timeline {
+      max-height: 400px;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .app {
+      padding: 12px;
+      gap: 12px;
+    }
+    .filters {
+      grid-template-columns: 1fr;
+    }
+    .composer-row {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .metric-value {
+      font-size: 22px;
+    }
+    .login-card {
+      padding: 22px 18px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<main id="loginScreen" class="login-screen">
+  <section class="login-card" aria-labelledby="loginTitle">
+    <div class="login-header">
+      <div class="login-brand">
+        <div class="brand-mark" aria-hidden="true">NR</div>
+        <h1 id="loginTitle" class="login-title">NDR Rescue</h1>
+      </div>
+      <p class="login-desc">Resolve failed deliveries and step into customer conversations.</p>
+    </div>
+
+    <form id="loginForm" class="login-form">
+      <div id="loginError" class="login-error" role="alert" hidden></div>
+      <div class="field-group">
+        <label for="loginToken">Ops token</label>
+        <input id="loginToken" class="input" type="password" autocomplete="current-password" placeholder="Enter your ops token" required>
+      </div>
+      <button id="loginBtn" type="submit" class="btn btn-primary login-submit">Sign in</button>
+    </form>
+  </section>
+</main>
+
+<div id="dashboard" class="app" hidden>
+  <header class="topbar">
+    <div class="brand-wrap">
+      <div class="brand-mark" aria-hidden="true">NR</div>
+      <div>
+        <h1 class="brand-title">NDR Rescue</h1>
+        <p class="brand-sub">Delivery Operations Console</p>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <span id="syncStatus" class="sync-pill">Syncing…</span>
+      <button id="signOutBtn" type="button" class="btn btn-secondary">Sign out</button>
+    </div>
+  </header>
+
+  <div id="globalBanner" class="banner" role="alert" hidden>
+    <span id="globalBannerText"></span>
+    <button id="retryBtn" type="button" class="btn btn-secondary">Retry</button>
+  </div>
+
+  <section class="metrics" aria-label="Operations metrics">
+    <div class="metric-card">
+      <div class="metric-label">Contacted</div>
+      <div id="mContacted" class="metric-value">—</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Resolved</div>
+      <div id="mResolved" class="metric-value">—</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Rescued</div>
+      <div id="mRescued" class="metric-value">—</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Avg Resolve Time</div>
+      <div id="mAvg" class="metric-value">—</div>
+    </div>
+  </section>
+
+  <section class="filters" aria-label="Filter conversations">
+    <div class="filter-field filter-search">
+      <label for="searchInput">Search</label>
+      <input id="searchInput" class="input" type="search" placeholder="Search AWB, brand, reason, status, outcome…">
+    </div>
+    <div class="filter-field">
+      <label for="statusFilter">Status</label>
+      <select id="statusFilter" class="select">
+        <option value="">All statuses</option>
+        <option value="open">open</option>
+        <option value="human">human</option>
+        <option value="resolved">resolved</option>
+        <option value="closed">closed</option>
+        <option value="opted_out">opted_out</option>
+      </select>
+    </div>
+    <div class="filter-field">
+      <label for="reasonFilter">Reason</label>
+      <select id="reasonFilter" class="select">
+        <option value="">All reasons</option>
+      </select>
+    </div>
+    <div class="filter-field">
+      <label for="brandFilter">Brand</label>
+      <select id="brandFilter" class="select">
+        <option value="">All brands</option>
+      </select>
+    </div>
+    <div class="filter-field">
+      <button id="clearFiltersBtn" type="button" class="btn btn-secondary">Clear</button>
+    </div>
+  </section>
+
+  <main class="workspace">
+    <section class="panel" aria-label="Conversation list">
+      <div class="panel-header">
+        <h2 class="panel-title">Conversations</h2>
+        <span id="listCount" class="panel-count">0 shown</span>
+      </div>
+      <div class="list-scroll">
+        <ul id="convList" class="conv-list"></ul>
+        <div id="listEmpty" class="empty-state" hidden>
+          <p id="listEmptyTitle" class="empty-title"></p>
+          <p id="listEmptyDesc" class="empty-desc"></p>
+          <button id="emptyActionBtn" type="button" class="btn btn-secondary" hidden>Clear filters</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Conversation detail">
+      <div class="panel-header">
+        <h2 id="detailTitle" class="panel-title">Conversation</h2>
+        <a id="chatLink" class="chat-link" target="_blank" rel="noopener noreferrer" hidden>Open customer chat ↗</a>
+      </div>
+
+      <div id="detailEmpty" class="empty-state">
+        <p class="empty-title">No conversation selected</p>
+        <p class="empty-desc">Select a conversation from the list to inspect its timeline and reply as an agent.</p>
+      </div>
+
+      <div id="detailBody" class="detail-body" hidden>
+        <div class="detail-meta-bar">
+          <div id="detailTags" class="detail-tags"></div>
+          <span id="detailLang"></span>
+        </div>
+
+        <div id="timeline" class="timeline" aria-live="polite"></div>
+
+        <form id="replyForm" class="composer">
+          <div id="optedNote" class="opted-note" hidden>
+            Replies are disabled because this customer opted out. Takeover messages are rejected (409).
+          </div>
+          <div id="replyError" class="reply-error" role="alert" hidden></div>
+          <div class="composer-row">
+            <textarea id="replyInput" class="textarea" rows="2" placeholder="Reply as ops agent (takes over conversation)…" aria-label="Reply as ops agent"></textarea>
+            <button id="sendBtn" type="submit" class="btn btn-primary">Take over &amp; send</button>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
+</div>
+
 <script>
-let token=prompt('Ops token'),cur,data;
-const api=(p,o={})=>fetch('/api/ops'+p,{...o,headers:{'x-ops-token':token,'content-type':'application/json'}}).then(r=>{if(!r.ok)throw r.status;return r.json()});
-function draw(){const m=data.metrics;document.getElementById('m').textContent=`Contacted ${m.contacted}, resolved ${m.resolved}, rescued ${m.rescued_pct}%, average ${m.avg_minutes} min to resolve`;
-list.replaceChildren(...data.items.filter(x=>Object.values(x).join(' ').toLowerCase().includes(f.value.toLowerCase())).map(x=>{const tr=list.ownerDocument.createElement('tr');for(const k of ['awb','brand','reason','status','outcome']){const td=tr.insertCell();td.textContent=x[k]||''}tr.onclick=()=>open_(x.id);return tr}))}
-function show(c){cur=c.id;d.hidden=false;h.textContent=c.ndr.awb+' ('+c.status+')';link.href='/chat/'+c.id;log.textContent=c.timeline.map(e=>new Date(e.at*1000).toLocaleTimeString()+' '+e.who+': '+e.text).join('\n')}
-const open_=id=>api('/'+id).then(show);
-function take(){api('/'+cur,{method:'POST',body:JSON.stringify({text:r.value})}).then(c=>{r.value='';show(c);tick()})}
-function tick(){api('').then(x=>{data=x;draw()});if(cur)open_(cur)}
-f.oninput=draw;tick();setInterval(tick,5000)
+(() => {
+  const KNOWN_STATUSES = ['open', 'human', 'resolved', 'closed', 'opted_out'];
+  const REASON_LABELS = {
+    CUSTOMER_NOT_REACHABLE: 'Customer not reachable',
+    ADDRESS_ISSUE: 'Address issue',
+    COD_NOT_READY: 'COD cash not ready',
+    CUSTOMER_REFUSED: 'Customer refused',
+    FUTURE_DELIVERY_REQUESTED: 'Future delivery requested'
+  };
+  const OUTCOME_LABELS = {
+    reattempt: 'Reattempt scheduled',
+    address: 'Address updated',
+    'payment-mode': 'Switched to online payment',
+    rto: 'Return to origin (RTO)'
+  };
+  const STORAGE_KEY = 'ndr_ops_token';
+
+  const els = {
+    loginScreen: document.getElementById('loginScreen'),
+    loginForm: document.getElementById('loginForm'),
+    loginToken: document.getElementById('loginToken'),
+    loginBtn: document.getElementById('loginBtn'),
+    loginError: document.getElementById('loginError'),
+    dashboard: document.getElementById('dashboard'),
+    signOutBtn: document.getElementById('signOutBtn'),
+    syncStatus: document.getElementById('syncStatus'),
+    globalBanner: document.getElementById('globalBanner'),
+    globalBannerText: document.getElementById('globalBannerText'),
+    retryBtn: document.getElementById('retryBtn'),
+    mContacted: document.getElementById('mContacted'),
+    mResolved: document.getElementById('mResolved'),
+    mRescued: document.getElementById('mRescued'),
+    mAvg: document.getElementById('mAvg'),
+    searchInput: document.getElementById('searchInput'),
+    statusFilter: document.getElementById('statusFilter'),
+    reasonFilter: document.getElementById('reasonFilter'),
+    brandFilter: document.getElementById('brandFilter'),
+    clearFiltersBtn: document.getElementById('clearFiltersBtn'),
+    listCount: document.getElementById('listCount'),
+    convList: document.getElementById('convList'),
+    listEmpty: document.getElementById('listEmpty'),
+    listEmptyTitle: document.getElementById('listEmptyTitle'),
+    listEmptyDesc: document.getElementById('listEmptyDesc'),
+    emptyActionBtn: document.getElementById('emptyActionBtn'),
+    detailTitle: document.getElementById('detailTitle'),
+    chatLink: document.getElementById('chatLink'),
+    detailEmpty: document.getElementById('detailEmpty'),
+    detailBody: document.getElementById('detailBody'),
+    detailTags: document.getElementById('detailTags'),
+    detailLang: document.getElementById('detailLang'),
+    timeline: document.getElementById('timeline'),
+    replyForm: document.getElementById('replyForm'),
+    optedNote: document.getElementById('optedNote'),
+    replyError: document.getElementById('replyError'),
+    replyInput: document.getElementById('replyInput'),
+    sendBtn: document.getElementById('sendBtn')
+  };
+
+  let token = '';
+  let pollTimer = null;
+  let data = null;
+  let selectedId = null;
+  let currentConv = null;
+  let sending = false;
+  let lastTimelineLen = 0;
+
+  function formatReason(code) {
+    if (!code) return '—';
+    if (REASON_LABELS[code]) return REASON_LABELS[code];
+    const clean = String(code).replace(/_/g, ' ').toLowerCase();
+    return clean.charAt(0).toUpperCase() + clean.slice(1);
+  }
+
+  function formatOutcome(outcome) {
+    if (!outcome) return '';
+    return OUTCOME_LABELS[outcome] || String(outcome);
+  }
+
+  function showLoginError(msg) {
+    els.loginError.textContent = msg;
+    els.loginError.hidden = false;
+  }
+
+  function hideLoginError() {
+    els.loginError.hidden = true;
+    els.loginError.textContent = '';
+  }
+
+  function showBanner(message) {
+    els.globalBannerText.textContent = message;
+    els.globalBanner.hidden = false;
+  }
+
+  function hideBanner() {
+    els.globalBanner.hidden = true;
+    els.globalBannerText.textContent = '';
+  }
+
+  function enterDashboard() {
+    els.loginScreen.hidden = true;
+    els.dashboard.hidden = false;
+    if (!pollTimer) {
+      pollTimer = setInterval(refresh, 5000);
+    }
+  }
+
+  function signOut(errorMessage = '') {
+    token = '';
+    sessionStorage.removeItem(STORAGE_KEY);
+    if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+    data = null;
+    selectedId = null;
+    currentConv = null;
+    lastTimelineLen = 0;
+    els.loginToken.value = '';
+    els.replyInput.value = '';
+    els.detailBody.hidden = true;
+    els.detailEmpty.hidden = false;
+    els.chatLink.hidden = true;
+    els.detailTitle.textContent = 'Conversation';
+    hideBanner();
+    els.dashboard.hidden = true;
+    els.loginScreen.hidden = false;
+    if (errorMessage) {
+      showLoginError(errorMessage);
+    } else {
+      hideLoginError();
+    }
+    els.loginToken.focus();
+  }
+
+  async function api(path, options = {}, overrideToken = null) {
+    const activeToken = overrideToken !== null ? overrideToken : token;
+    if (!activeToken) {
+      const err = new Error('Missing ops token');
+      err.status = 401;
+      throw err;
+    }
+    const res = await fetch('/api/ops' + path, {
+      ...options,
+      headers: {
+        'x-ops-token': activeToken,
+        'content-type': 'application/json',
+        ...(options.headers || {})
+      }
+    });
+    if (!res.ok) {
+      let detail = '';
+      try {
+        const body = await res.json();
+        if (body && body.detail) detail = String(body.detail);
+      } catch (_) {}
+      const err = new Error(detail || ('HTTP ' + res.status));
+      err.status = res.status;
+      throw err;
+    }
+    return res.json();
+  }
+
+  function makeStatusBadge(status) {
+    const span = document.createElement('span');
+    const safeStatus = KNOWN_STATUSES.includes(status) ? status : 'closed';
+    span.className = 'status-badge status-' + safeStatus;
+    span.textContent = status || 'unknown';
+    return span;
+  }
+
+  function syncDropdown(selectEl, allLabel, values, labelFn) {
+    const prev = selectEl.value;
+    const unique = Array.from(new Set(values.filter(Boolean))).sort((a, b) => a.localeCompare(b));
+    if (prev && !unique.includes(prev)) {
+      unique.push(prev);
+      unique.sort((a, b) => a.localeCompare(b));
+    }
+    const options = [];
+    const first = document.createElement('option');
+    first.value = '';
+    first.textContent = allLabel;
+    options.push(first);
+
+    for (const v of unique) {
+      const opt = document.createElement('option');
+      opt.value = v;
+      opt.textContent = labelFn ? labelFn(v) : v;
+      options.push(opt);
+    }
+    selectEl.replaceChildren(...options);
+    selectEl.value = prev;
+  }
+
+  function renderMetrics() {
+    if (!data || !data.metrics) {
+      els.mContacted.textContent = '—';
+      els.mResolved.textContent = '—';
+      els.mRescued.textContent = '—';
+      els.mAvg.textContent = '—';
+      return;
+    }
+    const m = data.metrics;
+    els.mContacted.textContent = String(m.contacted ?? 0);
+    els.mResolved.textContent = String(m.resolved ?? 0);
+    els.mRescued.textContent = String(m.rescued_pct ?? 0) + '%';
+    els.mAvg.textContent = String(m.avg_minutes ?? 0) + ' min';
+  }
+
+  function getFilteredItems() {
+    if (!data || !Array.isArray(data.items)) return [];
+    const q = els.searchInput.value.trim().toLowerCase();
+    const statusVal = els.statusFilter.value;
+    const reasonVal = els.reasonFilter.value;
+    const brandVal = els.brandFilter.value;
+
+    return data.items.filter((item) => {
+      if (statusVal && item.status !== statusVal) return false;
+      if (reasonVal && (item.reason || '') !== reasonVal) return false;
+      if (brandVal && (item.brand || '') !== brandVal) return false;
+      if (q) {
+        const hay = [
+          item.id,
+          item.awb,
+          item.brand,
+          item.reason,
+          formatReason(item.reason),
+          item.status,
+          item.outcome,
+          formatOutcome(item.outcome)
+        ]
+          .map((v) => (v == null ? '' : String(v)))
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderList() {
+    if (!data) {
+      els.convList.replaceChildren();
+      els.listCount.textContent = '0 shown';
+      els.listEmpty.hidden = false;
+      els.listEmptyTitle.textContent = 'Unable to load conversations';
+      els.listEmptyDesc.textContent = 'Check the error message above and try again.';
+      els.emptyActionBtn.hidden = true;
+      return;
+    }
+
+    const total = data.items.length;
+    const filtered = getFilteredItems();
+    els.listCount.textContent = filtered.length + ' of ' + total + ' shown';
+
+    if (filtered.length === 0) {
+      els.convList.replaceChildren();
+      els.listEmpty.hidden = false;
+      if (total === 0) {
+        els.listEmptyTitle.textContent = 'No NDR conversations yet';
+        els.listEmptyDesc.textContent = 'New delivery rescue conversations will appear here automatically.';
+        els.emptyActionBtn.hidden = true;
+      } else {
+        els.listEmptyTitle.textContent = 'No matching conversations';
+        els.listEmptyDesc.textContent = 'Try adjusting your search query or dropdown filters.';
+        els.emptyActionBtn.hidden = false;
+      }
+      return;
+    }
+
+    els.listEmpty.hidden = true;
+
+    const nodes = filtered.map((item) => {
+      const li = document.createElement('li');
+      li.className = 'conv-item';
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'conv-btn';
+      if (item.id === selectedId) {
+        btn.setAttribute('aria-current', 'true');
+      }
+      btn.addEventListener('click', () => openConversation(item.id));
+
+      const top = document.createElement('div');
+      top.className = 'conv-top';
+
+      const awb = document.createElement('span');
+      awb.className = 'awb';
+      awb.textContent = item.awb || item.id;
+
+      top.append(awb, makeStatusBadge(item.status));
+
+      const reason = document.createElement('div');
+      reason.className = 'conv-reason';
+      reason.textContent = formatReason(item.reason);
+
+      const meta = document.createElement('div');
+      meta.className = 'conv-meta';
+
+      const brand = document.createElement('span');
+      brand.textContent = item.brand || 'Unknown brand';
+      meta.append(brand);
+
+      if (item.outcome) {
+        const outcome = document.createElement('span');
+        outcome.className = 'tag-pill';
+        outcome.textContent = formatOutcome(item.outcome);
+        meta.append(outcome);
+      }
+
+      btn.append(top, reason, meta);
+      li.append(btn);
+      return li;
+    });
+
+    els.convList.replaceChildren(...nodes);
+  }
+
+  function formatTime(unixSec) {
+    if (!unixSec) return '';
+    return new Date(unixSec * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+
+  function renderDetail(conv, isSameConv) {
+    currentConv = conv;
+    selectedId = conv.id;
+
+    els.detailEmpty.hidden = true;
+    els.detailBody.hidden = false;
+    els.detailTitle.textContent = 'AWB ' + (conv.ndr && conv.ndr.awb ? conv.ndr.awb : conv.id);
+    els.chatLink.href = '/chat/' + encodeURIComponent(conv.id);
+    els.chatLink.hidden = false;
+
+    const tags = [makeStatusBadge(conv.status)];
+
+    if (conv.ndr && conv.ndr.brand) {
+      const b = document.createElement('span');
+      b.className = 'tag-pill';
+      b.textContent = conv.ndr.brand;
+      tags.push(b);
+    }
+    if (conv.ndr && conv.ndr.reason_code) {
+      const r = document.createElement('span');
+      r.className = 'tag-pill';
+      r.textContent = formatReason(conv.ndr.reason_code);
+      tags.push(r);
+    }
+    if (conv.outcome) {
+      const o = document.createElement('span');
+      o.className = 'tag-pill';
+      o.textContent = formatOutcome(conv.outcome);
+      tags.push(o);
+    }
+
+    els.detailTags.replaceChildren(...tags);
+    els.detailLang.textContent = conv.lang ? ('Language: ' + conv.lang) : '';
+
+    const timeline = Array.isArray(conv.timeline) ? conv.timeline : [];
+    const prevScrollTop = els.timeline.scrollTop;
+    const wasNearBottom =
+      els.timeline.scrollHeight - els.timeline.scrollTop - els.timeline.clientHeight < 48;
+
+    const msgNodes = timeline.map((ev) => {
+      const wrap = document.createElement('div');
+      const who = ev.who === 'agent' || ev.who === 'customer' || ev.who === 'system' ? ev.who : 'system';
+      wrap.className = 'msg msg-' + who;
+
+      const head = document.createElement('div');
+      head.className = 'msg-head';
+
+      const whoEl = document.createElement('span');
+      whoEl.textContent = who;
+
+      const timeEl = document.createElement('span');
+      timeEl.textContent = formatTime(ev.at);
+
+      head.append(whoEl, timeEl);
+
+      const textEl = document.createElement('p');
+      textEl.className = 'msg-text';
+      textEl.textContent = ev.text || '';
+
+      wrap.append(head, textEl);
+      return wrap;
+    });
+
+    els.timeline.replaceChildren(...msgNodes);
+
+    if (!isSameConv || (timeline.length > lastTimelineLen && wasNearBottom)) {
+      els.timeline.scrollTop = els.timeline.scrollHeight;
+    } else {
+      els.timeline.scrollTop = prevScrollTop;
+    }
+    lastTimelineLen = timeline.length;
+
+    const isOptedOut = conv.status === 'opted_out';
+    els.optedNote.hidden = !isOptedOut;
+    els.replyInput.disabled = isOptedOut;
+    els.sendBtn.disabled = isOptedOut || sending;
+    if (isOptedOut) {
+      els.replyError.hidden = true;
+    }
+  }
+
+  function applyOpsData(next) {
+    data = next;
+    hideBanner();
+    syncDropdown(els.reasonFilter, 'All reasons', data.items.map((x) => x.reason), formatReason);
+    syncDropdown(els.brandFilter, 'All brands', data.items.map((x) => x.brand));
+    renderMetrics();
+    renderList();
+    els.syncStatus.textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+
+  async function openConversation(id) {
+    const isSame = selectedId === id;
+    selectedId = id;
+    renderList();
+    try {
+      const conv = await api('/' + encodeURIComponent(id));
+      renderDetail(conv, isSame);
+    } catch (err) {
+      if (err.status === 401) {
+        signOut('Session expired or invalid ops token (401). Please sign in again.');
+      } else {
+        showBanner('Failed to load conversation: ' + err.message);
+      }
+    }
+  }
+
+  async function refresh() {
+    if (!token) return;
+    try {
+      const next = await api('');
+      applyOpsData(next);
+      if (selectedId) {
+        const conv = await api('/' + encodeURIComponent(selectedId));
+        renderDetail(conv, true);
+      }
+    } catch (err) {
+      if (err.status === 401) {
+        signOut('Invalid or expired ops token (401). Please sign in again.');
+      } else {
+        els.syncStatus.textContent = 'Sync failed';
+        showBanner('Failed to fetch ops data: ' + err.message);
+        renderMetrics();
+        renderList();
+      }
+    }
+  }
+
+  async function verifyAndSignIn(candidateToken) {
+    hideLoginError();
+    els.loginBtn.disabled = true;
+    els.loginBtn.textContent = 'Signing in…';
+    try {
+      const next = await api('', {}, candidateToken);
+      token = candidateToken;
+      sessionStorage.setItem(STORAGE_KEY, token);
+      enterDashboard();
+      applyOpsData(next);
+    } catch (err) {
+      if (err.status === 401) {
+        sessionStorage.removeItem(STORAGE_KEY);
+        showLoginError('Invalid ops token (401). Please check your token and try again.');
+      } else {
+        showLoginError('Could not connect to server: ' + err.message);
+      }
+    } finally {
+      els.loginBtn.disabled = false;
+      els.loginBtn.textContent = 'Sign in';
+    }
+  }
+
+  async function sendTakeover() {
+    if (!selectedId || sending) return;
+    if (currentConv && currentConv.status === 'opted_out') return;
+
+    const text = els.replyInput.value.trim();
+    if (!text) return;
+
+    sending = true;
+    els.sendBtn.disabled = true;
+    els.replyError.hidden = true;
+
+    try {
+      const updated = await api('/' + encodeURIComponent(selectedId), {
+        method: 'POST',
+        body: JSON.stringify({ text })
+      });
+      els.replyInput.value = '';
+      renderDetail(updated, true);
+      refresh();
+    } catch (err) {
+      if (err.status === 409) {
+        els.replyError.textContent = 'Cannot send: customer has opted out (409).';
+        els.replyError.hidden = false;
+        refresh();
+      } else if (err.status === 401) {
+        signOut('Session expired or invalid ops token (401). Please sign in again.');
+      } else {
+        els.replyError.textContent = 'Failed to send reply: ' + err.message;
+        els.replyError.hidden = false;
+      }
+    } finally {
+      sending = false;
+      const isOptedOut = currentConv && currentConv.status === 'opted_out';
+      els.sendBtn.disabled = Boolean(isOptedOut);
+    }
+  }
+
+  els.loginForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const candidate = els.loginToken.value.trim();
+    if (!candidate) {
+      showLoginError('Please enter your ops token.');
+      els.loginToken.focus();
+      return;
+    }
+    verifyAndSignIn(candidate);
+  });
+
+  els.signOutBtn.addEventListener('click', () => signOut());
+  els.retryBtn.addEventListener('click', refresh);
+
+  els.searchInput.addEventListener('input', renderList);
+  els.statusFilter.addEventListener('change', renderList);
+  els.reasonFilter.addEventListener('change', renderList);
+  els.brandFilter.addEventListener('change', renderList);
+
+  function clearFilters() {
+    els.searchInput.value = '';
+    els.statusFilter.value = '';
+    els.reasonFilter.value = '';
+    els.brandFilter.value = '';
+    renderList();
+  }
+
+  els.clearFiltersBtn.addEventListener('click', clearFilters);
+  els.emptyActionBtn.addEventListener('click', clearFilters);
+
+  els.replyForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    sendTakeover();
+  });
+
+  els.replyInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendTakeover();
+    }
+  });
+
+  const saved = sessionStorage.getItem(STORAGE_KEY);
+  if (saved) {
+    els.loginToken.value = saved;
+    verifyAndSignIn(saved);
+  }
+})();
 </script>
+</body>
+</html>
