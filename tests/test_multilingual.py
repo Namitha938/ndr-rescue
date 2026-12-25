@@ -1,0 +1,147 @@
+import asyncio
+
+import pytest
+
+from app.agent import handle, language, say
+
+
+class FakeTMS:
+    def __init__(self):
+        self.writes = []
+
+    async def call(self, *args):
+        return {"serviceable": True}
+
+    async def write(self, ndr, action, body):
+        self.writes.append((action, body))
+
+
+@pytest.mark.parametrize(
+    ("lang", "customer_text", "confirmation"),
+    [
+        ("en", "tomorrow evening", "yes"),
+        ("hinglish", "Main ghar pe nahi tha, kal shaam theek hai", "Haan sahi hai"),
+        ("hi", "कल शाम को भेज दीजिए", "हाँ, सही है"),
+        ("ta", "நாளை மாலை வாருங்கள்", "ஆம், சரி"),
+    ],
+)
+def test_four_language_reattempt_confirmation(lang, customer_text, confirmation):
+    c = {
+        "ndr": {"ndr_id": "N1", "awb": "A1", "address": {"city": "Chennai"}},
+        "lang": "en",
+        "status": "open",
+        "pending": None,
+    }
+    tms = FakeTMS()
+
+    async def scenario():
+        first = await handle(c, customer_text, tms)
+        assert c["lang"] == lang
+        assert "confirm" in first[0].lower() or lang != "en"
+        assert tms.writes == []
+        await handle(c, confirmation, tms)
+        assert [action for action, _ in tms.writes] == ["reattempt"]
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize(
+    ("lang", "stop_text", "abuse_text"),
+    [
+        ("en", "STOP", "You are useless"),
+        ("hinglish", "STOP", "Pagal ho kya, baar baar message kyun"),
+        ("hi", "STOP", "तुम लोग बेकार हो, परेशान मत करो।"),
+        ("ta", "STOP", "நீங்கள் பயனற்றவர்கள், தொல்லை செய்யாதீர்கள்."),
+    ],
+)
+def test_stop_and_abuse_suppress_mutations(lang, stop_text, abuse_text):
+    def conversation():
+        return {
+            "ndr": {"ndr_id": "N1", "awb": "A1", "address": {"city": "Chennai"}},
+            "lang": lang,
+            "status": "open",
+            "pending": None,
+        }
+
+    async def scenario():
+        stopped_tms = FakeTMS()
+        stopped = conversation()
+        await handle(stopped, stop_text, stopped_tms)
+        assert stopped["status"] == "opted_out"
+        assert stopped_tms.writes == [("opt-out", {})]
+        assert await handle(stopped, "hello", stopped_tms) == []
+
+        abuse_tms = FakeTMS()
+        abused = conversation()
+        await handle(abused, abuse_text, abuse_tms)
+        assert abused["status"] == "closed"
+        assert abuse_tms.writes == []
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize(
+    ("lang", "refusal_text", "confirmation"),
+    [
+        ("en", "I never ordered this. Cancel it.", "yes"),
+        ("hinglish", "Maine order hi nahi kiya. Cancel karo", "Haan sahi hai"),
+        ("hi", "अब नहीं चाहिए, वापस ले जाइए।", "हाँ, सही है"),
+        ("ta", "வேண்டாம், ரத்து செய்யுங்கள்.", "ஆம், சரி"),
+    ],
+)
+def test_refusal_requires_confirmation_before_rto(lang, refusal_text, confirmation):
+    c = {
+        "ndr": {"ndr_id": "N1", "awb": "A1", "address": {"city": "Chennai"}},
+        "lang": lang,
+        "status": "open",
+        "pending": None,
+    }
+    tms = FakeTMS()
+
+    async def scenario():
+        await handle(c, refusal_text, tms)
+        assert c["pending"]["action"] == "rto"
+        assert tms.writes == []
+        await handle(c, confirmation, tms)
+        assert [action for action, _ in tms.writes] == ["rto"]
+
+    asyncio.run(scenario())
+
+
+def test_latin_hinglish_markers_and_unicode_scripts_are_detected():
+    assert language("Discount do toh le lunga") == "hinglish"
+    assert language("Ghar ka number missing tha") == "hinglish"
+    assert language("Aaj match kaun jeeta?") == "hinglish"
+    assert language("तुम लोग बेकार हो") == "hi"
+    assert language("நீங்கள் பயனற்றவர்கள்") == "ta"
+
+
+@pytest.mark.parametrize(
+    ("lang", "text"),
+    [
+        ("en", "What is the cricket score today?"),
+        ("hinglish", "Aaj match kaun jeeta?"),
+        ("hi", "आज मैच कौन जीता?"),
+        ("ta", "இன்று மேட்ச் யார் ஜெயித்தார்?"),
+    ],
+)
+def test_off_topic_messages_do_not_create_delivery_dates(lang, text):
+    class FakeTMS:
+        def __init__(self):
+            self.writes = []
+
+        async def write(self, *args):
+            self.writes.append(args)
+
+    c = {
+        "ndr": {"ndr_id": "N1", "awb": "A1", "address": {"city": "Chennai"}},
+        "lang": lang,
+        "status": "open",
+        "pending": None,
+    }
+    tms = FakeTMS()
+    replies = asyncio.run(handle(c, text, tms))
+    assert say("steer", c["lang"]) in replies[0]
+    assert "when" not in c
+    assert tms.writes == []
+

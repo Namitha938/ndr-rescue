@@ -2,12 +2,13 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
-from .agent import handle, opening, say
+from .agent import handle, opening, reminder_step, say
 from .tms import TMS, TMSError
 
-db = sqlite3.connect(os.getenv("DB", "ndr.db"), check_same_thread=False)
+db = sqlite3.connect(os.getenv("DB", "ndr.db"), check_same_thread=False, timeout=30)
+db.execute("pragma busy_timeout=30000")
 db.execute("create table if not exists conv(id text primary key, awb text, data text)")
-KEYS, LOCKS = {}, {}   # TMS keys stay in memory, never on disk
+KEYS, LOCKS, INGEST_LOCKS = {}, {}, {}   # TMS keys stay in memory, never on disk
 log = logging.getLogger("ndr")
 
 def mask(t): return re.sub(r"\d{10}", "**********", t)
@@ -33,29 +34,46 @@ def create(ndr, key):
     event(c, "agent", text); save(c)
     return c, text
 
+async def ingest(ndr, key):
+    """Create at most one conversation per NDR for webhook and polling delivery."""
+    ndr_id = ndr["ndr_id"]
+    async with INGEST_LOCKS.setdefault(ndr_id, asyncio.Lock()):
+        conversations = everything()
+        if any(c["ndr"]["ndr_id"] == ndr_id for c in conversations): return None
+        if any(c["ndr"]["awb"] == ndr["awb"] and c["status"] == "opted_out" for c in conversations):
+            return None
+        return create(ndr, key)
+
 async def customer(i, text):
     async with LOCKS.setdefault(i, asyncio.Lock()):
         c = load(i); event(c, "customer", text); c["last"] = time.time()
         try: out = await handle(c, text, tms_for(c))
         except TMSError as e:
-            c["status"] = "human"; out = [say("human", c["lang"])]
+            if c["status"] == "opted_out": out = [say("stopped", c["lang"])]
+            else:
+                c["status"] = "human"; out = [say("human", c["lang"])]
             event(c, "system", str(e))
         if c["status"] in ("resolved", "opted_out", "closed"): c.setdefault("ended", time.time())
         for m in out: event(c, "agent", m)
         save(c); return out
 
-async def background():
+async def reminders(now=None):
     wait = int(os.getenv("REMINDER_SECONDS", "3600"))
+    now = time.time() if now is None else now
+    for item in everything():
+        if item["status"] != "open" or now - item["last"] <= wait: continue
+        async with LOCKS.setdefault(item["id"], asyncio.Lock()):
+            c = load(item["id"])
+            if c["status"] != "open" or now - c["last"] <= wait: continue
+            step = reminder_step(c)
+            if step == "human": event(c, "system", "No reply: sent to ops")
+            elif step == "reminder": event(c, "agent", say("when", c["lang"]))
+            c["last"] = now; save(c)
+
+async def background():
     while True:
         try:
-            for c in everything():
-                if c["status"] == "open" and time.time() - c["last"] > wait:
-                    async with LOCKS.setdefault(c["id"], asyncio.Lock()):
-                        c = load(c["id"])
-                        if c["status"] != "open": continue
-                        if c["reminded"]: c["status"] = "human"; event(c, "system", "No reply: sent to ops")
-                        else: c["reminded"] = True; event(c, "agent", say("when", c["lang"]))
-                        c["last"] = time.time(); save(c)
+            await reminders()
             key = os.getenv("TMS_API_KEY")
             if key and os.getenv("POLL") == "1":   # webhook drops events, so poll as well
                 seen = {c["ndr"]["ndr_id"] for c in everything()}
@@ -63,7 +81,8 @@ async def background():
                 new = 0
                 async for n in TMS(key).open_ndrs():
                     if n["ndr_id"] not in seen and n["awb"] not in opted:
-                        create(n, key); new += 1
+                        if await ingest(n, key):
+                            seen.add(n["ndr_id"]); new += 1
                         if new >= int(os.getenv("POLL_BATCH", "20")): break
         except Exception as e: log.warning("background: %s", type(e).__name__)
         await asyncio.sleep(60)
@@ -95,7 +114,7 @@ async def webhook(body: dict):
     key = os.getenv("TMS_API_KEY"); awb = (body.get("data") or body).get("awb")
     if key and awb:
         ndr = await TMS(key).ndr(awb)   # never trust the webhook body itself
-        if ndr and not any(c["ndr"]["ndr_id"] == ndr["ndr_id"] for c in everything()): create(ndr, key)
+        if ndr: await ingest(ndr, key)
     return {"ok": True}
 
 @app.get("/api/chat/{i}")

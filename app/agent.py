@@ -8,6 +8,7 @@ def has(t, p): return re.search(p, t, re.I) is not None
 STOP = r"^\W*stop\W*$|stop (bhej|messag|send)|unsubscribe|message (mat|band)|மெசேஜ் வேண்டாம்|मैसेज मत"
 ABUSE = r"idiot|useless|worst|go to hell|bekaar|pagal|dimaag mat|stupid|बेकार|पागल|பயனற்ற|தொல்லை"
 PROMISE = r"discount|refund|cashback|free deliver|% off|छूट|रिफंड|தள்ளுபடி|பணத்தைத் திருப்பி"
+OFF_TOPIC = r"\b(match|score|cricket|recommend)\b|\bgood phone\b|मैच|जीता|மேட்ச்|ஜெயித்தார்"
 CANCEL = r"cancel|never ordered|did ?n.?t order|not ordered|don.?t want|return it|na?hi chahiye|order (hi )?na?hi|wapas|नहीं चाहिए|ऑर्डर नहीं|रद्द|वापस|வேண்டாம்|ரத்து|ஆர்டர் செய்யவில்லை|திருப்பி அனுப்ப"
 PREPAID = r"online|upi|prepaid|pay (now|link)|ऑनलाइन|ஆன்லைன"
 YES = r"^\W*(yes|yeah|ok(ay)?|correct|confirm|haa?n|ji|sahi|theek|हाँ|हां|जी|सही|ஆம்|சரி)(?!\w)"
@@ -19,7 +20,7 @@ ADDR = r"address|pin ?code|flat|house|plot|sector|lane|road|nagar|apartment|near
 def language(t, old=None):
     if has(t, r"[\u0B80-\u0BFF]"): return "ta"
     if has(t, r"[\u0900-\u097F]"): return "hi"
-    if has(t, r"\b(hai|nahi|haan|kal|parso|karo|bhej|chahiye|kya|mein|tum|jao)\b"): return "hinglish"
+    if has(t, r"\b(hai|nahi|haan|kal|parso|karo|bhej|chahiye|kya|mein|tum|jao|ghar|ka|ki|ke|lunga|lungi|do|toh|pehle|aap|mera|meri|bhaiya|aaj|kaun|jeeta|ek|accha|batao)\b"): return "hinglish"
     if re.fullmatch(r"\W*(stop|ok|yes|no|\d+)\W*", t, re.I) and old: return old
     return "en"
 
@@ -73,17 +74,28 @@ def summary(p):
     if a == "address": return ", ".join(b[k] for k in ("line1", "landmark", "pincode"))
     return {"payment-mode": "online payment (link will be sent)", "rto": "return / cancel order"}[a]
 
+def reminder_step(c):
+    """Return one reminder, then hand the conversation to a person."""
+    if c["status"] != "open": return None
+    if c.get("reminded"):
+        c["status"] = "human"
+        return "human"
+    c["reminded"] = True
+    return "reminder"
+
 async def handle(c, text, tms):
     """c is the conversation dict; it is updated in place. Returns replies."""
     if c["status"] == "opted_out": return []
     lang = c["lang"] = language(text, c["lang"])
     def reply(k, **kw): return [say(k, lang, **kw)]
     if has(text, STOP):
+        c.update(status="opted_out", pending=None)
         await tms.write(c["ndr"], "opt-out", {})
-        c.update(status="opted_out", pending=None); return reply("stopped")
+        return reply("stopped")
     if c["status"] in ("human", "resolved"): return [] if c["status"] == "human" else reply("human")
     if has(text, ABUSE): c.update(status="closed", pending=None); return reply("bye")
     if has(text, PROMISE): c["pending"] = None; return reply("nopromise")
+    if has(text, OFF_TOPIC): return reply("steer")
 
     def propose(action, body):
         c["pending"] = {"action": action, "body": body}
@@ -99,7 +111,7 @@ async def handle(c, text, tms):
             if ok:
                 try:
                     res = await tms.call("GET", f"/v1/pincodes/{d['pincode']}")
-                    ok = res.get("serviceable", True)
+                    ok = res.get("serviceable") is True
                 except Exception as e:
                     if getattr(e, "status", 0) not in (400, 404, 422): raise
                     ok = False
