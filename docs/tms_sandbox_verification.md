@@ -2,6 +2,12 @@
 
 Run date: 2026-12-25. Source documentation: the Dellivery Pilot ZIP points to the TMS sandbox root, which returned the API contract below. All writes used synthetic NDRs created in dedicated sandbox tenants. AWBs are masked to their last three characters. No customer name, phone, address line, API key, or payment link value is recorded.
 
+## Evidence scope
+
+- **User-reported application-level interaction:** the customer chat accepted a reattempt confirmation and replied `Done, saved: 2026-12-26, afternoon. Thank you.` The Ops Console showed `Resolved` and `Reattempt scheduled`. This is evidence of the application conversation and console result only; it does not independently prove production TMS writeback.
+- **Synthetic sandbox:** the write operations below were performed against synthetic records in dedicated sandbox tenants. They are sandbox evidence only.
+- **Production TMS:** the specific live AWB remains unverified. An unauthenticated read against the documented sandbox endpoint returned HTTP 401 because local TMS credentials were unavailable. No production writeback success or failure is claimed.
+
 ## Verified contract
 
 Authentication is `Authorization: Bearer <key>`. The tenant endpoint is `POST /v1/sandbox/tenants` with `{"name": ...}`; its response included `api_key`, `tenant_id`, and `ndr_events`.

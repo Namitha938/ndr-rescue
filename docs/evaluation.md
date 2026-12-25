@@ -32,3 +32,4 @@ The dataset has no reference date. The evaluator defaults to the current India-l
 
 - Verify the Render `DB` environment value and attached persistent disk. No Render service configuration is checked into this repository, and dashboard settings were unavailable.
 - The bundled `scripts/live_test.py` was not run; its hard-coded tenant and multi-case smoke flow was replaced for this verification by a dedicated synthetic-tenant run recorded in the TMS report.
+- Production TMS state for the specific live AWB remains unverified. The application-level customer confirmation and Ops Console result do not independently establish production writeback; see [tms_sandbox_verification.md](tms_sandbox_verification.md) for the evidence boundary.
