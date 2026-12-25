@@ -1,4 +1,4 @@
-import asyncio, json, logging, os, re, sqlite3, time, uuid
+﻿import asyncio, json, logging, os, re, sqlite3, time, uuid
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
@@ -111,7 +111,7 @@ def ops(r: Request):
 @app.get("/api/ops")
 def listing(r: Request):
     ops(r); cs = everything()
-    done = [c for c in cs if c["status"] == "resolved"]
+    done = [c for c in cs if c["outcome"]]
     contacted = len(cs); rescued = [c for c in done if c["outcome"] != "rto"]
     return {"metrics": {"contacted": contacted, "resolved": len(done),
               "rescued_pct": round(100 * len(rescued) / contacted, 1) if cs else 0,
