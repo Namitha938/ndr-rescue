@@ -26,7 +26,7 @@ WEEKDAYS = [
     (5, r"\bsat(?:urday)?\b|\u0936\u0928\u093f\u0935\u093e\u0930"),
     (6, r"\bsun(?:day)?\b|\u0930\u0935\u093f\u0935\u093e\u0930"),
 ]
-YES = r"^\s*(?:yes\s*,?\s*correct|yeah\s*,?\s*correct|yes|yeah|ok(?:ay)?|correct|confirm|haa?n|ji|sahi|theek|haan sahi hai|\u0939\u093e\u0901\s*,?\s*\u0938\u0939\u0940\s+\u0939\u0948|\u0b86\u0bae\u0bcd\s*,?\s*\u0b9a\u0bb0\u0bbf)\s*[,.!?]*\s*$"
+YES = r"^\s*(?:yes\s*,?\s*correct|yeah\s*,?\s*correct|yes|yeah|ok(?:ay)?|correct|confirm|haa?n|ji|sahi|theek|haan sahi hai|\u0939\u093e\u0901|\u0939\u093e\u0901\s*,?\s*\u0938\u0939\u0940\s+\u0939\u0948|\u0b86\u0bae\u0bcd\s*,?\s*\u0b9a\u0bb0\u0bbf)\s*[,.!?]*\s*$"
 NO = r"^\s*(?:no|nope|nahi|galat|wrong|\u0928\u0939\u0940\u0902|\u0917\u0932\u0924|\u0b87\u0bb2\u0bcd\u0bb2\u0bc8|\u0ba4\u0bb5\u0bb1\u0bc1)\s*[,.!?]*\s*$"
 NEGATED_DATE_OR_SLOT = r"\b(?:not|can't|cannot|don't|dont|do not)\s+(?:(?:do|come|make it|deliver|for)\s+)?(?:today|tomorrow|tmrw|aaj|kal|parso|morning|afternoon|evening|subah|dopahar|shaam)\b|\b(?:nahi|\u0928\u0939\u0940\u0902|\u0b87\u0bb2\u0bcd\u0bb2\u0bc8)\s+(?:kal|aaj|parso|subah|dopahar|shaam)\b|\b(?:kal|aaj|parso|subah|dopahar|shaam)\s+(?:nahi|\u0928\u0939\u0940\u0902|\u0b87\u0bb2\u0bcd\u0bb2\u0bc8)\b"
 NEGATED_CANCEL = r"\b(?:don't|dont|do not|not)\s+(?:want to\s+)?(?:cancel|return|send back)\b|\bnot asking to (?:cancel|return)\b"

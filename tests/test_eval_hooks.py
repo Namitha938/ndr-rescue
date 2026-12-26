@@ -1,9 +1,10 @@
 import asyncio
+from datetime import date
 
 import httpx
 import pytest
 
-from app import main
+from app import agent, main
 from app.tms import TMSError, VerificationStatus, WriteResult
 
 
@@ -99,6 +100,62 @@ def test_eval_hook_schemas_and_write_completes_before_response(eval_client):
         assert clients["test-key"].writes
         assert clients["test-key"].writes[0][1] == "reattempt"
         assert "Done" in confirmed.json()["messages"][0]["text"]
+
+    asyncio.run(scenario())
+
+
+def test_hindi_confirmation_round_trip_persists_pending_and_writes_only_on_haan(
+    eval_client, monkeypatch,
+):
+    request, clients = eval_client
+    monkeypatch.setattr(agent, "today", lambda: date(2026, 12, 27))
+    headers = {"X-Eval-Hook-Secret": "eval-test-secret-32-bytes-or-more-long"}
+    hindi_reattempt = (
+        "\u092e\u0941\u091d\u0947 \u0938\u094b\u092e\u0935\u093e\u0930 "
+        "\u0938\u0941\u092c\u0939 \u0921\u093f\u0932\u0940\u0935\u0930\u0940 "
+        "\u091a\u093e\u0939\u093f\u090f\u0964"
+    )
+
+    async def scenario():
+        started = await request(
+            "POST", "/api/eval/conversations",
+            json={"awb": "AWB-TEST", "tms_api_key": "test-key"}, headers=headers,
+        )
+        assert started.status_code == 200
+        conversation_id = started.json()["conversation_id"]
+        client = clients["test-key"]
+
+        proposed = await request(
+            "POST", f"/api/eval/conversations/{conversation_id}/messages",
+            json={"text": hindi_reattempt}, headers=headers,
+        )
+        assert proposed.status_code == 200
+        assert main.load(conversation_id)["pending"]["action"] == "reattempt"
+        assert client.writes == []
+
+        declined = await request(
+            "POST", f"/api/eval/conversations/{conversation_id}/messages",
+            json={"text": "\u0928\u0939\u0940\u0902"}, headers=headers,
+        )
+        assert declined.status_code == 200
+        assert main.load(conversation_id)["pending"] is None
+        assert client.writes == []
+
+        proposed_again = await request(
+            "POST", f"/api/eval/conversations/{conversation_id}/messages",
+            json={"text": hindi_reattempt}, headers=headers,
+        )
+        assert proposed_again.status_code == 200
+        assert main.load(conversation_id)["pending"]["body"]["date"] == "2026-12-28"
+        assert client.writes == []
+
+        confirmed = await request(
+            "POST", f"/api/eval/conversations/{conversation_id}/messages",
+            json={"text": "\u0939\u093e\u0901"}, headers=headers,
+        )
+        assert confirmed.status_code == 200
+        assert main.load(conversation_id)["status"] == "resolved"
+        assert [action for _ndr_id, action, _body in client.writes] == ["reattempt"]
 
     asyncio.run(scenario())
 

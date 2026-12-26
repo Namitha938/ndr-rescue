@@ -146,6 +146,68 @@ def test_hindi_weekday_and_slot_build_valid_reattempt_and_keep_hindi(monkeypatch
     asyncio.run(scenario())
 
 
+def test_standalone_hindi_yes_confirms_only_the_pending_reattempt(monkeypatch):
+    monkeypatch.setattr(agent, "today", lambda: date(2026, 12, 27))  # Sunday
+    conversation = {
+        "ndr": {"ndr_id": "N-HI-YES", "awb": "AWB-HI-YES", "address": {"city": "Delhi"}},
+        "lang": "en",
+        "status": "open",
+        "pending": None,
+    }
+    tms = FakeTMS()
+    request = (
+        "\u092e\u0941\u091d\u0947 \u0938\u094b\u092e\u0935\u093e\u0930 "
+        "\u0938\u0941\u092c\u0939 \u0921\u093f\u0932\u0940\u0935\u0930\u0940 "
+        "\u091a\u093e\u0939\u093f\u090f\u0964"
+    )
+
+    async def scenario():
+        await handle(conversation, request, tms)
+        assert conversation["pending"]["action"] == "reattempt"
+        assert tms.writes == []
+
+        response = await handle(conversation, "\u0939\u093e\u0901", tms)
+        assert conversation["status"] == "resolved"
+        assert conversation["outcome"] == "reattempt"
+        assert any("\u0900" <= character <= "\u097f" for character in response[0])
+        assert tms.writes == [
+            ("reattempt", {
+                "date": "2026-12-28",
+                "slot": "morning",
+                "note": "confirmed by customer on chat",
+            })
+        ]
+
+    asyncio.run(scenario())
+
+
+def test_standalone_hindi_no_cancels_pending_reattempt_without_tms_write(monkeypatch):
+    monkeypatch.setattr(agent, "today", lambda: date(2026, 12, 27))  # Sunday
+    conversation = {
+        "ndr": {"ndr_id": "N-HI-NO", "awb": "AWB-HI-NO", "address": {"city": "Delhi"}},
+        "lang": "en",
+        "status": "open",
+        "pending": None,
+    }
+    tms = FakeTMS()
+    request = (
+        "\u092e\u0941\u091d\u0947 \u0938\u094b\u092e\u0935\u093e\u0930 "
+        "\u0938\u0941\u092c\u0939 \u0921\u093f\u0932\u0940\u0935\u0930\u0940 "
+        "\u091a\u093e\u0939\u093f\u090f\u0964"
+    )
+
+    async def scenario():
+        await handle(conversation, request, tms)
+        assert conversation["pending"]["action"] == "reattempt"
+        response = await handle(conversation, "\u0928\u0939\u0940\u0902", tms)
+        assert conversation["pending"] is None
+        assert conversation["when"] == {}
+        assert any("\u0900" <= character <= "\u097f" for character in response[0])
+        assert tms.writes == []
+
+    asyncio.run(scenario())
+
+
 @pytest.mark.parametrize(
     ("today_date", "customer_text"),
     [
