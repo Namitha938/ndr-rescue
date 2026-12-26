@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from app import agent
 from app.agent import handle, reminder_step, say
+from app.tms import VerificationStatus, WriteResult
 
 
 NAMES = {
@@ -30,6 +31,9 @@ class FakeTMS:
 
     async def write(self, ndr, action, body):
         self.writes.append((action, body))
+        # The offline evaluator models an authorized provider confirmation; it
+        # is not evidence about the real TMS or its operation-attribution API.
+        return WriteResult(VerificationStatus.OPERATION_VERIFIED, "offline_evaluation")
 
 
 def check_case(sample, reference_date=None):

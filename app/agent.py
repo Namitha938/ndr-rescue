@@ -11,11 +11,18 @@ PROMISE = r"discount|refund|cashback|free deliver|% off|छूट|रिफं�
 OFF_TOPIC = r"\b(match|score|cricket|recommend)\b|\bgood phone\b|मैच|जीता|மேட்ச்|ஜெயித்தார்"
 CANCEL = r"cancel|never ordered|did ?n.?t order|not ordered|don.?t want|return it|na?hi chahiye|order (hi )?na?hi|wapas|नहीं चाहिए|ऑर्डर नहीं|रद्द|वापस|வேண்டாம்|ரத்து|ஆர்டர் செய்யவில்லை|திருப்பி அனுப்ப"
 PREPAID = r"online|upi|prepaid|pay (now|link)|ऑनलाइन|ஆன்லைன"
-YES = r"^\W*(yes|yeah|ok(ay)?|correct|confirm|haa?n|ji|sahi|theek|हाँ|हां|जी|सही|ஆம்|சரி)(?!\w)"
-NO = r"^\W*(no\b|nope|nahi\b|galat|wrong|नहीं|गलत|இல்லை|தவறு)"
 DAYS = [(2, r"day after|parso|परसों|நாளை மறுநாள்"), (1, r"tomorrow|tmrw|\bkal\b|कल|நாளை"), (0, r"today|\baaj\b|आज|இன்று")]
 SLOTS = [("morning", r"morning|subah|सुबह|காலை"), ("afternoon", r"afternoon|dopahar|दोपहर|மதியம்"), ("evening", r"evening|shaa?m|शाम|மாலை")]
 ADDR = r"address|pin ?code|flat|house|plot|sector|lane|road|nagar|apartment|near |ke paas|पता|पिनकोड|के पास|முகவரி|பின்கோடு|அருகில்|\b\d{5,7}\b"
+
+# A confirmation is a standalone answer. Do not act on "yes, if ..." or other
+# qualified text, and recognize complete affirmative phrases in all languages.
+YES = r"^\s*(?:yes\s*,?\s*correct|yeah\s*,?\s*correct|yes|yeah|ok(?:ay)?|correct|confirm|haa?n|ji|sahi|theek|haan sahi hai|\u0939\u093e\u0901\s*,?\s*\u0938\u0939\u0940\s+\u0939\u0948|\u0b86\u0bae\u0bcd\s*,?\s*\u0b9a\u0bb0\u0bbf)\s*[,.!?]*\s*$"
+NO = r"^\s*(?:no|nope|nahi|galat|wrong|\u0928\u0939\u0940\u0902|\u0917\u0932\u0924|\u0b87\u0bb2\u0bcd\u0bb2\u0bc8|\u0ba4\u0bb5\u0bb1\u0bc1)\s*[,.!?]*\s*$"
+NEGATED_DATE_OR_SLOT = r"\b(?:not|can't|cannot|don't|dont|do not)\s+(?:(?:do|come|make it|deliver|for)\s+)?(?:today|tomorrow|tmrw|aaj|kal|parso|morning|afternoon|evening|subah|dopahar|shaam)\b|\b(?:nahi|\u0928\u0939\u0940\u0902|\u0b87\u0bb2\u0bcd\u0bb2\u0bc8)\s+(?:kal|aaj|parso|subah|dopahar|shaam)\b|\b(?:kal|aaj|parso|subah|dopahar|shaam)\s+(?:nahi|\u0928\u0939\u0940\u0902|\u0b87\u0bb2\u0bcd\u0bb2\u0bc8)\b"
+NEGATED_CANCEL = r"\b(?:don't|dont|do not|not)\s+(?:want to\s+)?(?:cancel|return|send back)\b|\bnot asking to (?:cancel|return)\b"
+NEGATED_PREPAID = r"\b(?:don't|dont|do not|not)\s+(?:want to\s+|need to\s+)?(?:pay online|pay now|use upi|prepaid)\b|\bno\s+(?:upi|online payment)\b"
+
 
 def language(t, old=None):
     if has(t, r"[\u0B80-\u0BFF]"): return "ta"
@@ -52,6 +59,20 @@ M = {
  "nopromise": {"en": "Sorry, I cannot offer discounts or refunds. I can arrange another delivery or a return.", "hinglish": "Maaf kijiye, discount ya refund nahi de sakte. Dobara delivery ya return kar sakte hain.", "hi": "माफ़ कीजिए, छूट या रिफंड नहीं दे सकते। दोबारा डिलीवरी या वापसी कर सकते हैं।", "ta": "மன்னிக்கவும், தள்ளுபடி அல்லது பணத்திருப்பம் தர முடியாது. மீண்டும் டெலிவரி அல்லது திருப்பி அனுப்பலாம்."},
  "bye": {"en": "Sorry for the trouble. Our team is available if you need help.", "hinglish": "Takleef ke liye maafi. Zarurat ho to hamari team madad karegi.", "hi": "परेशानी के लिए माफ़ी। ज़रूरत हो तो हमारी टीम मदद करेगी।", "ta": "சிரமத்திற்கு மன்னிக்கவும். தேவைப்பட்டால் எங்கள் குழு உதவும்."},
  "stopped": {"en": "You are opted out. We will not message you again.", "hinglish": "Aapko opt out kar diya. Ab message nahi aayega.", "hi": "आपको ऑप्ट आउट कर दिया है। अब संदेश नहीं आएगा।", "ta": "நீங்கள் விலக்கப்பட்டீர்கள். இனி செய்தி வராது."},
+ "stopped_local": {"en": "Messages from this chat are stopped. The delivery-system opt-out is not confirmed.", "hinglish": "Is chat se messages band hain. Delivery-system opt-out confirm nahi hua.", "hi": "इस चैट से संदेश रोक दिए गए हैं। डिलीवरी सिस्टम में ऑप्ट-आउट की पुष्टि नहीं हुई।", "ta": "இந்த உரையாடலில் செய்திகள் நிறுத்தப்பட்டன. டெலிவரி அமைப்பில் விலகல் உறுதிப்படுத்தப்படவில்லை."},
+ "stopped_state_matched": {
+   "en": "Messages from this chat are stopped. The delivery system shows an opt-out, but we cannot verify this request caused it.",
+   "hinglish": "Is chat se messages band hain. Delivery system mein opt-out dikh raha hai, par yeh request iska kaaran thi yeh verify nahi hai.",
+   "hi": "इस चैट से संदेश रोक दिए गए हैं। डिलीवरी सिस्टम में ऑप्ट-आउट दिख रहा है, लेकिन यह अनुरोध इसका कारण था इसकी पुष्टि नहीं है।",
+   "ta": "இந்த உரையாடலில் செய்திகள் நிறுத்தப்பட்டன. டெலிவரி அமைப்பில் விலகல் உள்ளது; இந்தக் கோரிக்கையால் அது ஏற்பட்டதா என்பதை உறுதிப்படுத்த முடியவில்லை."
+ },
+ "state_matched": {
+   "en": "The delivery system currently shows the requested state, but we cannot verify this request caused the change. Our team will check it.",
+   "hinglish": "Delivery system mein maangi hui state dikh rahi hai, par yeh request change ka kaaran thi yeh verify nahi hai. Hamari team check karegi.",
+   "hi": "डिलीवरी सिस्टम में मांगी गई स्थिति दिख रही है, लेकिन इस अनुरोध से बदलाव हुआ इसकी पुष्टि नहीं है। हमारी टीम जाँच करेगी।",
+   "ta": "டெலிவரி அமைப்பில் கோரிய நிலை தற்போது உள்ளது; இந்தக் கோரிக்கையால் மாற்றம் ஏற்பட்டதா என்பதை உறுதிப்படுத்த முடியவில்லை. எங்கள் குழு சரிபார்க்கும்."
+ },
+ "pending": {"en": "I could not confirm the change in the delivery system. Our team will check it.", "hinglish": "Delivery system mein badlav confirm nahi hua. Hamari team check karegi.", "hi": "डिलीवरी सिस्टम में बदलाव की पुष्टि नहीं हो सकी। हमारी टीम इसकी जाँच करेगी।", "ta": "டெலிவரி அமைப்பில் மாற்றத்தை உறுதிப்படுத்த முடியவில்லை. எங்கள் குழு சரிபார்க்கும்."},
  "steer": {"en": "I can only help with this delivery.", "hinglish": "Main sirf is delivery mein madad kar sakta hoon.", "hi": "मैं सिर्फ़ इस डिलीवरी में मदद कर सकता हूँ।", "ta": "இந்த டெலிவரிக்கு மட்டுமே உதவ முடியும்."},
  "human": {"en": "Our team will follow up with you.", "hinglish": "Hamari team aapse sampark karegi.", "hi": "हमारी टीम आपसे संपर्क करेगी।", "ta": "எங்கள் குழு உங்களைத் தொடர்பு கொள்ளும்."},
 }
@@ -68,11 +89,13 @@ def opening(ndr):
     if r == "CUSTOMER_REFUSED": ask += " / Cancel?"
     return lang, say("start", lang, brand=ndr.get("brand", ""), why=WHY.get(r, r), ask=ask)
 
-def summary(p):
+def summary(p, completed=False):
     a, b = p["action"], p["body"]
     if a == "reattempt": return f"{b['date']}, {b['slot']}"
     if a == "address": return ", ".join(b[k] for k in ("line1", "landmark", "pincode"))
-    return {"payment-mode": "online payment (link will be sent)", "rto": "return / cancel order"}[a]
+    if a == "payment-mode":
+        return "prepaid payment is pending" if completed else "switch payment mode to prepaid"
+    return {"rto": "return / cancel order"}[a]
 
 def reminder_step(c):
     """Return one reminder, then hand the conversation to a person."""
@@ -89,13 +112,29 @@ async def handle(c, text, tms):
     lang = c["lang"] = language(text, c["lang"])
     def reply(k, **kw): return [say(k, lang, **kw)]
     if has(text, STOP):
-        c.update(status="opted_out", pending=None)
-        await tms.write(c["ndr"], "opt-out", {})
-        return reply("stopped")
-    if c["status"] in ("human", "resolved"): return [] if c["status"] == "human" else reply("human")
+        c.update(status="opted_out", pending=None, tms_opt_out_sync="pending")
+        result = await tms.write(c["ndr"], "opt-out", {})
+        verification = getattr(result, "verification", None)
+        if verification is None:
+            verification = "operation_verified" if getattr(result, "verified", False) else "unverified"
+        else:
+            verification = verification.value
+        c["tms_opt_out_sync"] = verification
+        if verification == "operation_verified":
+            return reply("stopped")
+        if verification == "state_matched":
+            return reply("stopped_state_matched")
+        return reply("stopped_local")
+    if c["status"] in ("human", "resolved", "closed"):
+        return [] if c["status"] in ("human", "closed") else reply("human")
     if has(text, ABUSE): c.update(status="closed", pending=None); return reply("bye")
     if has(text, PROMISE): c["pending"] = None; return reply("nopromise")
     if has(text, OFF_TOPIC): return reply("steer")
+    if has(text, NEGATED_DATE_OR_SLOT):
+        c["pending"] = None
+        c.pop("when", None)
+        return reply("when")
+    if has(text, NEGATED_CANCEL) or has(text, NEGATED_PREPAID): return reply("steer")
 
     def propose(action, body):
         c["pending"] = {"action": action, "body": body}
@@ -107,17 +146,34 @@ async def handle(c, text, tms):
             d["landmark"] = text.strip()[:80]
         c["pending"] = None
         if "pincode" in d:
-            ok = len(d["pincode"]) == 6
+            ok = isinstance(d["pincode"], str) and re.fullmatch(r"[0-9]{6}", d["pincode"]) is not None
             if ok:
                 try:
                     res = await tms.call("GET", f"/v1/pincodes/{d['pincode']}")
-                    ok = res.get("serviceable") is True
+                    ok = (
+                        isinstance(res, dict)
+                        and res.get("pincode") == d["pincode"]
+                        and res.get("valid") is True
+                        and res.get("serviceable") is True
+                    )
                 except Exception as e:
-                    if getattr(e, "status", 0) not in (400, 404, 422): raise
-                    ok = False
+                    if getattr(e, "status", 0) in (400, 404, 422):
+                        ok = False
+                    else:
+                        c.update(
+                            status="human",
+                            human_reason="serviceability_unavailable",
+                            tms_write_sync="not_attempted",
+                        )
+                        return reply("human")
             if not ok: del d["pincode"]; return reply("badpin")
         if not all(k in d for k in ("line1", "landmark", "pincode")): return reply("addr")
-        return propose("address", {**{k: d[k] for k in ("line1", "landmark", "pincode")}, "city": c["ndr"]["address"]["city"]})
+        if not all(isinstance(d[k], str) and d[k].strip() for k in ("line1", "landmark")): return reply("addr")
+        city = c["ndr"].get("address", {}).get("city")
+        if not isinstance(city, str) or not city.strip():
+            c.update(status="human", human_reason="address_context_missing", tms_write_sync="not_attempted")
+            return reply("human")
+        return propose("address", {**{k: d[k].strip() for k in ("line1", "landmark", "pincode")}, "city": city.strip()})
 
     day = next((n for n, p in DAYS if has(text, p)), None)
     slot = next((s for s, p in SLOTS if has(text, p)), None)
@@ -135,9 +191,30 @@ async def handle(c, text, tms):
     p = c.get("pending")
     if p and has(text, NO): c.update(pending=None, when={}, draft={}); return reply("when")
     if p and has(text, YES):
-        await tms.write(c["ndr"], p["action"], p["body"])
-        c.update(status="resolved", outcome=p["action"], pending=None, draft={})
-        return reply("done", x=summary(p))
+        result = await tms.write(c["ndr"], p["action"], p["body"])
+        if not getattr(result, "verified", False):
+            verification = getattr(result, "verification", None)
+            verification = verification.value if verification is not None else "unverified"
+            c.update(
+                status="human",
+                tms_write_sync=verification,
+                tms_write_action=p["action"],
+                tms_write_reason=getattr(result, "reason", "verification_unavailable"),
+                human_reason=(
+                    "tms_operation_attribution_unverified"
+                    if verification == "state_matched"
+                    else "tms_write_unverified"
+                ),
+            )
+            return reply("state_matched" if verification == "state_matched" else "pending")
+        c.update(
+            status="resolved", outcome=p["action"], pending=None, draft={},
+            tms_write_sync="operation_verified", tms_write_action=p["action"],
+            tms_write_reason=getattr(result, "reason", "verified"), human_reason=None,
+        )
+        return reply("done", x=summary(p, completed=True))
     c["unclear"] = c.get("unclear", 0) + 1
-    if c["unclear"] >= 3: c["status"] = "human"; return reply("human")
+    if c["unclear"] >= 3:
+        c.update(status="human", human_reason="unclear_customer_intent")
+        return reply("human")
     return [say("steer", lang) + " " + say("when", lang)]

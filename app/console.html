@@ -510,6 +510,24 @@
     border-color: #fecaca;
   }
 
+  .workflow-state {
+    display: grid;
+    gap: 5px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-muted);
+    color: var(--ink-secondary);
+    font-size: 12px;
+  }
+
+  .workflow-state p {
+    margin: 0;
+  }
+
+  .workflow-state[hidden] {
+    display: none;
+  }
+
   .tag-pill {
     font-size: 11px;
     font-weight: 600;
@@ -870,6 +888,8 @@
           <span id="detailLang"></span>
         </div>
 
+        <div id="workflowState" class="workflow-state" role="status" aria-live="polite" hidden></div>
+
         <div id="timeline" class="timeline" aria-live="polite"></div>
 
         <form id="replyForm" class="composer">
@@ -900,7 +920,7 @@
   const OUTCOME_LABELS = {
     reattempt: 'Reattempt scheduled',
     address: 'Address updated',
-    'payment-mode': 'Switched to online payment',
+    'payment-mode': 'Prepaid payment pending',
     rto: 'Return to origin (RTO)'
   };
   const STORAGE_KEY = 'ndr_ops_token';
@@ -938,6 +958,7 @@
     detailBody: document.getElementById('detailBody'),
     detailTags: document.getElementById('detailTags'),
     detailLang: document.getElementById('detailLang'),
+    workflowState: document.getElementById('workflowState'),
     timeline: document.getElementById('timeline'),
     replyForm: document.getElementById('replyForm'),
     optedNote: document.getElementById('optedNote'),
@@ -1244,6 +1265,7 @@
 
     els.detailTags.replaceChildren(...tags);
     els.detailLang.textContent = conv.lang ? ('Language: ' + conv.lang) : '';
+    renderWorkflowState(conv);
 
     const timeline = Array.isArray(conv.timeline) ? conv.timeline : [];
     const prevScrollTop = els.timeline.scrollTop;
@@ -1290,6 +1312,71 @@
     if (isOptedOut) {
       els.replyError.hidden = true;
     }
+  }
+
+  function renderWorkflowState(conv) {
+    const lines = [];
+    const actionNames = {
+      reattempt: 'Reattempt',
+      address: 'Address correction',
+      'payment-mode': 'Prepaid conversion',
+      rto: 'RTO',
+      'opt-out': 'TMS opt-out'
+    };
+    const actionName = (action) => actionNames[action] || 'TMS operation';
+
+    if (conv.status === 'opted_out') {
+      lines.push('Local contact suppression: active.');
+      const sync = ['operation_verified', 'state_matched', 'unverified', 'failed', 'pending'].includes(conv.tms_opt_out_sync)
+        ? conv.tms_opt_out_sync
+        : 'not attempted';
+      const syncLabels = {
+        operation_verified: 'provider operation verified',
+        state_matched: 'state matched; request attribution unverified',
+        unverified: 'unverified',
+        failed: 'failed',
+        pending: 'pending'
+      };
+      lines.push('TMS opt-out synchronization: ' + (syncLabels[sync] || sync) + '.');
+    }
+    if (conv.pending && conv.pending.action && conv.status === 'open') {
+      lines.push('Pending customer confirmation: ' + actionName(conv.pending.action) + '.');
+    } else if (conv.pending && conv.pending.action && conv.status === 'human') {
+      lines.push('Pending action for human review: ' + actionName(conv.pending.action) + '.');
+    }
+    if (conv.tms_write_sync) {
+      if (conv.tms_write_sync === 'state_matched') {
+        lines.push(actionName(conv.tms_write_action) + ': requested state currently matches; this operation is not attributed to the request.');
+      } else if (conv.tms_write_sync === 'operation_verified') {
+        lines.push(actionName(conv.tms_write_action) + ': provider evidence verified this operation.');
+      } else {
+        lines.push(actionName(conv.tms_write_action) + ' verification: ' + conv.tms_write_sync + '.');
+      }
+    }
+    if (conv.human_reason) {
+      const reasons = {
+        address_context_missing: 'Human handling: shipment address context is incomplete.',
+        serviceability_unavailable: 'Human handling: pincode serviceability could not be checked.',
+        tms_write_unverified: 'Human handling: TMS readback did not verify the requested state.',
+        tms_operation_attribution_unverified: 'Human handling: the requested TMS state matched, but provider evidence did not attribute it to this operation.',
+        tms_write_failed: 'Human handling: the TMS request failed.',
+        unclear_customer_intent: 'Human handling: customer intent was unclear.',
+        no_customer_reply: 'Human handling: no reply after the reminder.',
+        operator_takeover: 'Human handling: operations took over the conversation.'
+      };
+      lines.push(reasons[conv.human_reason] || 'Human handling is required.');
+    }
+    if (conv.pending?.action === 'reattempt' ||
+        (conv.tms_write_action === 'reattempt' && conv.tms_write_sync !== 'operation_verified')) {
+      lines.push('Reattempt date and slot are not verifiable from the documented provider response.');
+    }
+
+    els.workflowState.replaceChildren(...lines.map((line) => {
+      const p = document.createElement('p');
+      p.textContent = line;
+      return p;
+    }));
+    els.workflowState.hidden = lines.length === 0;
   }
 
   function applyOpsData(next) {

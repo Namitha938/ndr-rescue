@@ -1,6 +1,5 @@
 import asyncio
 import json
-import sqlite3
 import time
 
 import httpx
@@ -32,11 +31,11 @@ def _conversation(identifier="C-OPS"):
 
 
 def test_ops_auth_listing_detail_and_takeover(monkeypatch):
-    db = sqlite3.connect(":memory:", check_same_thread=False)
-    db.execute("create table conv(id text primary key, awb text, data text)")
+    db = main.Database(":memory:")
+    db.initialize()
     monkeypatch.setattr(main, "db", db)
     monkeypatch.setattr(main, "LOCKS", {})
-    monkeypatch.setenv("OPS_TOKEN", "ops-test-token")
+    monkeypatch.setenv("OPS_TOKEN", "ops-test-token-" + "x" * 32)
     main.save(_conversation())
 
     async def scenario():
@@ -46,7 +45,7 @@ def test_ops_auth_listing_detail_and_takeover(monkeypatch):
             denied = await client.get("/api/ops")
             assert denied.status_code == 401
 
-            headers = {"x-ops-token": "ops-test-token"}
+            headers = {"x-ops-token": "ops-test-token-" + "x" * 32}
             listing = await client.get("/api/ops", headers=headers)
             assert listing.status_code == 200
             data = listing.json()
@@ -81,8 +80,8 @@ def test_ops_auth_listing_detail_and_takeover(monkeypatch):
 
 def test_conversation_history_survives_sqlite_reopen(tmp_path, monkeypatch):
     path = tmp_path / "persistent-ndr.db"
-    first = sqlite3.connect(path, check_same_thread=False)
-    first.execute("create table conv(id text primary key, awb text, data text)")
+    first = main.Database(str(path))
+    first.initialize()
     monkeypatch.setattr(main, "db", first)
     conversation = _conversation("C-PERSIST")
     conversation["timeline"].append(
@@ -91,7 +90,8 @@ def test_conversation_history_survives_sqlite_reopen(tmp_path, monkeypatch):
     main.save(conversation)
     first.close()
 
-    reopened = sqlite3.connect(path, check_same_thread=False, timeout=30)
+    reopened = main.Database(str(path))
+    reopened.initialize()
     monkeypatch.setattr(main, "db", reopened)
     try:
         loaded = main.load("C-PERSIST")

@@ -1,8 +1,11 @@
 import asyncio
+from datetime import date
 
 import pytest
 
+from app import agent
 from app.agent import handle, language, say
+from app.tms import VerificationStatus, WriteResult
 
 
 class FakeTMS:
@@ -14,6 +17,7 @@ class FakeTMS:
 
     async def write(self, ndr, action, body):
         self.writes.append((action, body))
+        return WriteResult(VerificationStatus.OPERATION_VERIFIED, "mock_operation_evidence")
 
 
 @pytest.mark.parametrize(
@@ -25,7 +29,8 @@ class FakeTMS:
         ("ta", "நாளை மாலை வாருங்கள்", "ஆம், சரி"),
     ],
 )
-def test_four_language_reattempt_confirmation(lang, customer_text, confirmation):
+def test_four_language_reattempt_confirmation(lang, customer_text, confirmation, monkeypatch):
+    monkeypatch.setattr(agent, "today", lambda: date(2026, 12, 22))
     c = {
         "ndr": {"ndr_id": "N1", "awb": "A1", "address": {"city": "Chennai"}},
         "lang": "en",

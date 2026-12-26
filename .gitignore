@@ -4,6 +4,7 @@ ndr.db
 *.sqlite
 *.sqlite3
 *.sqlite-*
+*.lockout
 __pycache__/
 *.py[cod]
 .pytest_cache/

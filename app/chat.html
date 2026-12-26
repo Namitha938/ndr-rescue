@@ -327,7 +327,7 @@
     }
 
     const nodes = timeline.map((ev) => {
-      const who = ev.who === 'customer' || ev.who === 'agent' || ev.who === 'system' ? ev.who : 'agent';
+      const who = ev.who === 'customer' || ev.who === 'agent' || ev.who === 'system' || ev.who === 'correction' ? (ev.who === 'correction' ? 'system' : ev.who) : 'agent';
       const wrap = document.createElement('div');
       wrap.className = 'bubble bubble-' + who;
 

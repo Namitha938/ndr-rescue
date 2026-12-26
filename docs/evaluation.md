@@ -24,7 +24,9 @@ No-reply cases were checked against the one-reminder-then-human policy. No-promi
 
 ## Test run
 
-`python -m pytest -q`: 40 passed. Coverage includes both evaluation hooks, awaited writeback, TMS retry and idempotency behavior, pagination and throttling, duplicate webhook/poll ingestion, language workflows, address validation, STOP, abuse, reminders, human takeover, SQLite reopen persistence, and operations authentication/detail/takeover. Evaluation date sensitivity is covered separately.
+`python -m pytest -q`: 136 passed on 2026-12-25 after Phase 4B.1, using in-memory and per-test temporary databases. Coverage includes both evaluation hooks, awaited writeback, TMS retry and idempotency behavior, distinct state-match/operation-attribution semantics, SQLite migration and failure handling, durable STOP restart behavior, pagination and throttling, duplicate webhook/poll ingestion, multilingual workflows, address and pincode validation, abuse, reminders, human takeover, and customer-to-ops flows. TMS and workflow tests use mocked HTTP or fake clients; they are not production TMS verification.
+
+The offline evaluator uses a fake TMS that explicitly models an operation-verified result so the dataset score measures dialogue and policy handling. That fake evidence is a test assumption only; live shipment readback currently produces `STATE_MATCHED` or `UNVERIFIED`, not `OPERATION_VERIFIED`.
 
 The dataset has no reference date. The evaluator defaults to the current India-local date and accepts `--reference-date YYYY-MM-DD` for reproducible sensitivity runs. With an explicit Tuesday reference date of 2026-12-22, the full dataset yields 300/300 exact outcomes because all relative reattempt dates land on weekdays. This is not the canonical score; it shows the impact of the missing date anchor. See the [case-by-case Sunday audit](sunday_case_audit.md).
 
