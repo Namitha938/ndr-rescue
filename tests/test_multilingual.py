@@ -114,6 +114,78 @@ def test_named_sunday_is_still_rejected_and_keeps_collected_slot(monkeypatch):
     asyncio.run(scenario())
 
 
+def test_hindi_weekday_and_slot_build_valid_reattempt_and_keep_hindi(monkeypatch):
+    monkeypatch.setattr(agent, "today", lambda: date(2026, 12, 27))  # Sunday
+    conversation = {
+        "ndr": {"ndr_id": "N-HI-MON", "awb": "AWB-HI-MON", "address": {"city": "Delhi"}},
+        "lang": "en",
+        "status": "open",
+        "pending": None,
+    }
+    tms = FakeTMS()
+    text = (
+        "\u092e\u0941\u091d\u0947 \u0938\u094b\u092e\u0935\u093e\u0930 "
+        "\u0938\u0941\u092c\u0939 \u0921\u093f\u0932\u0940\u0935\u0930\u0940 "
+        "\u091a\u093e\u0939\u093f\u090f\u0964"
+    )
+
+    async def scenario():
+        response = await handle(conversation, text, tms)
+        assert conversation["lang"] == "hi"
+        assert any("\u0900" <= character <= "\u097f" for character in response[0])
+        assert conversation["pending"] == {
+            "action": "reattempt",
+            "body": {
+                "date": "2026-12-28",
+                "slot": "morning",
+                "note": "confirmed by customer on chat",
+            },
+        }
+        assert tms.writes == []
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize(
+    ("today_date", "customer_text"),
+    [
+        (
+            date(2026, 12, 25),
+            "\u092e\u0941\u091d\u0947 \u0930\u0935\u093f\u0935\u093e\u0930 "
+            "\u0938\u0941\u092c\u0939 \u0921\u093f\u0932\u0940\u0935\u0930\u0940 "
+            "\u091a\u093e\u0939\u093f\u090f\u0964",
+        ),
+        (
+            date(2026, 12, 28),
+            "\u092e\u0941\u091d\u0947 \u0936\u0928\u093f\u0935\u093e\u0930 "
+            "\u0938\u0941\u092c\u0939 \u0921\u093f\u0932\u0940\u0935\u0930\u0940 "
+            "\u091a\u093e\u0939\u093f\u090f\u0964",
+        ),
+    ],
+)
+def test_hindi_sunday_and_out_of_range_weekday_are_rejected(
+    monkeypatch, today_date, customer_text,
+):
+    monkeypatch.setattr(agent, "today", lambda: today_date)
+    conversation = {
+        "ndr": {"ndr_id": "N-HI-INVALID", "awb": "AWB-HI-INVALID", "address": {"city": "Delhi"}},
+        "lang": "en",
+        "status": "open",
+        "pending": None,
+    }
+    tms = FakeTMS()
+
+    async def scenario():
+        response = await handle(conversation, customer_text, tms)
+        assert conversation["lang"] == "hi"
+        assert any("\u0900" <= character <= "\u097f" for character in response[0])
+        assert conversation["pending"] is None
+        assert conversation["when"] == {"slot": "morning"}
+        assert tms.writes == []
+
+    asyncio.run(scenario())
+
+
 @pytest.mark.parametrize(
     ("lang", "stop_text", "abuse_text"),
     [

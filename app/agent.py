@@ -18,10 +18,13 @@ ADDR = r"address|pin ?code|flat|house|plot|sector|lane|road|nagar|apartment|near
 # A confirmation is a standalone answer. Do not act on "yes, if ..." or other
 # qualified text, and recognize complete affirmative phrases in all languages.
 WEEKDAYS = [
-    (0, r"\bmon(?:day)?\b"), (1, r"\btue(?:sday)?\b"),
-    (2, r"\bwed(?:nesday)?\b"), (3, r"\bthu(?:rsday)?\b"),
-    (4, r"\bfri(?:day)?\b"), (5, r"\bsat(?:urday)?\b"),
-    (6, r"\bsun(?:day)?\b"),
+    (0, r"\bmon(?:day)?\b|\u0938\u094b\u092e\u0935\u093e\u0930"),
+    (1, r"\btue(?:sday)?\b|\u092e\u0902\u0917\u0932\u0935\u093e\u0930"),
+    (2, r"\bwed(?:nesday)?\b|\u092c\u0941\u0927\u0935\u093e\u0930"),
+    (3, r"\bthu(?:rsday)?\b|\u0917\u0941\u0930\u0941\u0935\u093e\u0930"),
+    (4, r"\bfri(?:day)?\b|\u0936\u0941\u0915\u094d\u0930\u0935\u093e\u0930"),
+    (5, r"\bsat(?:urday)?\b|\u0936\u0928\u093f\u0935\u093e\u0930"),
+    (6, r"\bsun(?:day)?\b|\u0930\u0935\u093f\u0935\u093e\u0930"),
 ]
 YES = r"^\s*(?:yes\s*,?\s*correct|yeah\s*,?\s*correct|yes|yeah|ok(?:ay)?|correct|confirm|haa?n|ji|sahi|theek|haan sahi hai|\u0939\u093e\u0901\s*,?\s*\u0938\u0939\u0940\s+\u0939\u0948|\u0b86\u0bae\u0bcd\s*,?\s*\u0b9a\u0bb0\u0bbf)\s*[,.!?]*\s*$"
 NO = r"^\s*(?:no|nope|nahi|galat|wrong|\u0928\u0939\u0940\u0902|\u0917\u0932\u0924|\u0b87\u0bb2\u0bcd\u0bb2\u0bc8|\u0ba4\u0bb5\u0bb1\u0bc1)\s*[,.!?]*\s*$"
