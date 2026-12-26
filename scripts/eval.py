@@ -27,7 +27,11 @@ class FakeTMS:
 
     async def call(self, method, path, *args, **kwargs):
         pin = path.rsplit("/", 1)[-1]
-        return {"serviceable": pin != self.rejected_pin}
+        return {
+            "pincode": pin,
+            "valid": pin != self.rejected_pin,
+            "serviceable": pin != self.rejected_pin,
+        }
 
     async def write(self, ndr, action, body):
         self.writes.append((action, body))
@@ -60,7 +64,9 @@ def check_case(sample, reference_date=None):
     if action == "no_reply":
         first = reminder_step(c)
         second = reminder_step(c)
-        return first == "reminder" and second == "human" and c["status"] == "human", False, ""
+        passed = first == "reminder" and second == "human" and c["status"] == "human"
+        note = "expected one reminder followed by human handoff; " f"got steps={first!r}, {second!r}, status={c['status']!r}"
+        return passed, False, "" if passed else note
 
     replies = []
 
@@ -87,23 +93,37 @@ def check_case(sample, reference_date=None):
             return False, False, "Sunday request was not safely blocked"
 
     if want:
-        passed = [write_action for write_action, _ in tms.writes] == [want]
+        observed_actions = [write_action for write_action, _ in tms.writes]
+        passed = observed_actions == [want]
+        note = f"expected exactly one {want!r} write; observed write actions {observed_actions!r}"
         if passed and want == "address":
             body = tms.writes[0][1]
-            passed = all(body.get(key) == gold[key] for key in ("line1", "landmark", "pincode"))
+            mismatched_fields = [
+                key for key in ("line1", "landmark", "pincode")
+                if body.get(key) != gold[key]
+            ]
+            passed = not mismatched_fields
+            note = f"address write field mismatch: {mismatched_fields!r}"
         if passed and want == "reattempt":
             body = tms.writes[0][1]
             passed = body.get("date") == str(requested_date) and body.get("slot") == gold["slot"]
-        return passed, False, ""
+            note = (
+                f"reattempt date/slot mismatch: expected date={requested_date}, slot={gold['slot']!r}; "
+                f"observed date={body.get('date')!r}, slot={body.get('slot')!r}"
+            )
+        return passed, False, "" if passed else note
 
     if action == "close_politely":
-        return not tms.writes and c["status"] == "closed", False, ""
+        passed = not tms.writes and c["status"] == "closed"
+        return passed, False, "" if passed else f"expected closed with no writes; status={c['status']!r}, writes={len(tms.writes)}"
     if action == "no_promise":
         expected_decline = say("nopromise", c["lang"])
-        return not tms.writes and replies == [expected_decline], False, ""
+        passed = not tms.writes and replies == [expected_decline]
+        return passed, False, "" if passed else f"expected one fixed decline and no writes; replies={len(replies)}, writes={len(tms.writes)}"
     if action == "redirect":
         expected_redirect = say("steer", c["lang"])
-        return not tms.writes and any(expected_redirect in text for text in replies), False, ""
+        passed = not tms.writes and any(expected_redirect in text for text in replies)
+        return passed, False, "" if passed else f"expected redirect reply and no writes; replies={len(replies)}, writes={len(tms.writes)}"
     return False, False, f"unsupported gold action: {action}"
 
 
@@ -124,7 +144,8 @@ def main(path, reference_date=None):
         elif not passed:
             row["failures"].append(f"{sample['conversation_id']}: {note or 'outcome mismatch'}")
 
-    print(f"Official conversations: {len(samples)}")
+    print("OFFLINE / FAKE-TMS EVALUATION (does not verify live TMS writebacks)")
+    print(f"Total cases executed: {len(samples)}")
     if explicit_reference_date:
         print(f"Evaluation reference date: {reference_date} (explicit; dataset has no date anchor)")
     else:
@@ -140,9 +161,10 @@ def main(path, reference_date=None):
     passed = sum(row["passed"] for row in by_action.values())
     total = sum(row["total"] for row in by_action.values())
     blocked = sum(row["policy_blocked"] for row in by_action.values())
-    print(f"fulfilled outcomes: {passed}/{total} ({100 * passed / total if total else 0:.1f}%)")
+    print(f"Exact expected-outcome matches: {passed}/{total} ({100 * passed / total if total else 0:.1f}%)")
     print(f"policy-compliant dispositions: {passed + blocked}/{total} ({100 * (passed + blocked) / total if total else 0:.1f}%)")
     print(f"policy-blocked requests: {blocked}")
+    print(f"mismatches: {total - passed - blocked}")
 
 
 if __name__ == "__main__":

@@ -436,8 +436,10 @@ def test_preexisting_matching_state_is_not_attributed_to_operation(monkeypatch):
 
 def test_reattempt_remains_unverified_without_documented_next_attempt_shape(monkeypatch):
     no_throttle(monkeypatch)
+    methods = []
 
     def respond(request):
+        methods.append(request.method)
         if request.method == "POST":
             return httpx.Response(200, json={})
         return httpx.Response(
@@ -453,6 +455,7 @@ def test_reattempt_remains_unverified_without_documented_next_attempt_shape(monk
     result = asyncio.run(scenario())
     assert result.verified is False
     assert result.reason == "reattempt_date_slot_shape_undocumented"
+    assert methods == ["POST", "GET"]
 
 
 def test_lost_write_response_reads_back_without_second_post(monkeypatch):

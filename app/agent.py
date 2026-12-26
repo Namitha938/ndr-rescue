@@ -18,16 +18,16 @@ ADDR = r"address|pin ?code|flat|house|plot|sector|lane|road|nagar|apartment|near
 # A confirmation is a standalone answer. Do not act on "yes, if ..." or other
 # qualified text, and recognize complete affirmative phrases in all languages.
 WEEKDAYS = [
-    (0, r"\bmon(?:day)?\b|\u0938\u094b\u092e\u0935\u093e\u0930"),
-    (1, r"\btue(?:sday)?\b|\u092e\u0902\u0917\u0932\u0935\u093e\u0930"),
-    (2, r"\bwed(?:nesday)?\b|\u092c\u0941\u0927\u0935\u093e\u0930"),
-    (3, r"\bthu(?:rsday)?\b|\u0917\u0941\u0930\u0941\u0935\u093e\u0930"),
-    (4, r"\bfri(?:day)?\b|\u0936\u0941\u0915\u094d\u0930\u0935\u093e\u0930"),
-    (5, r"\bsat(?:urday)?\b|\u0936\u0928\u093f\u0935\u093e\u0930"),
-    (6, r"\bsun(?:day)?\b|\u0930\u0935\u093f\u0935\u093e\u0930"),
+    (0, r"\bmon(?:day)?\b|\u0938\u094b\u092e\u0935\u093e\u0930|\u0ba4\u0bbf\u0b99\u0bcd\u0b95\u0bb3\u0bcd"),
+    (1, r"\btue(?:sday)?\b|\u092e\u0902\u0917\u0932\u0935\u093e\u0930|\u0b9a\u0bc6\u0bb5\u0bcd\u0bb5\u0bbe\u0baf\u0bcd"),
+    (2, r"\bwed(?:nesday)?\b|\u092c\u0941\u0927\u0935\u093e\u0930|\u0baa\u0bc1\u0ba4\u0ba9\u0bcd"),
+    (3, r"\bthu(?:rsday)?\b|\u0917\u0941\u0930\u0941\u0935\u093e\u0930|\u0bb5\u0bbf\u0baf\u0bbe\u0bb4\u0ba9\u0bcd"),
+    (4, r"\bfri(?:day)?\b|\u0936\u0941\u0915\u094d\u0930\u0935\u093e\u0930|\u0bb5\u0bc6\u0bb3\u0bcd\u0bb3\u0bbf"),
+    (5, r"\bsat(?:urday)?\b|\u0936\u0928\u093f\u0935\u093e\u0930|\u0b9a\u0ba9\u0bbf"),
+    (6, r"\bsun(?:day)?\b|\u0930\u0935\u093f\u0935\u093e\u0930|\u0b9e\u0bbe\u0baf\u0bbf\u0bb1\u0bc1"),
 ]
-YES = r"^\s*(?:yes\s*,?\s*correct|yeah\s*,?\s*correct|yes|yeah|ok(?:ay)?|correct|confirm|haa?n|ji|sahi|theek|haan sahi hai|\u0939\u093e\u0901|\u0939\u093e\u0901\s*,?\s*\u0938\u0939\u0940\s+\u0939\u0948|\u0b86\u0bae\u0bcd\s*,?\s*\u0b9a\u0bb0\u0bbf)\s*[,.!?]*\s*$"
-NO = r"^\s*(?:no|nope|nahi|galat|wrong|\u0928\u0939\u0940\u0902|\u0917\u0932\u0924|\u0b87\u0bb2\u0bcd\u0bb2\u0bc8|\u0ba4\u0bb5\u0bb1\u0bc1)\s*[,.!?]*\s*$"
+YES = r"^\s*(?:yes\s*,?\s*correct|yeah\s*,?\s*correct|yes|yeah|ok(?:ay)?|correct|confirm|haa?n|ji|sahi|theek|haan sahi hai|\u0939\u093e\u0901|\u0939\u093e\u0901\s*,?\s*\u0938\u0939\u0940\s+\u0939\u0948|\u0b86\u0bae\u0bcd(?:\s*,?\s*\u0b9a\u0bb0\u0bbf)?)\s*[,.!?]*\s*$"
+NO = r"^\s*(?:no|nope|nahi|galat|wrong|\u0928\u0939\u0940\u0902|\u0917\u0932\u0924|\u0b87\u0bb2\u0bcd\u0bb2\u0bc8|\u0ba4\u0bb5\u0bb1\u0bc1|\u0bb5\u0bc7\u0ba3\u0bcd\u0b9f\u0bbe\u0bae\u0bcd|\u0b9a\u0bb0\u0bbf\u0baf\u0bbf\u0bb2\u0bcd\u0bb2\u0bc8)\s*[,.!?]*\s*$"
 NEGATED_DATE_OR_SLOT = r"\b(?:not|can't|cannot|don't|dont|do not)\s+(?:(?:do|come|make it|deliver|for)\s+)?(?:today|tomorrow|tmrw|aaj|kal|parso|morning|afternoon|evening|subah|dopahar|shaam)\b|\b(?:nahi|\u0928\u0939\u0940\u0902|\u0b87\u0bb2\u0bcd\u0bb2\u0bc8)\s+(?:kal|aaj|parso|subah|dopahar|shaam)\b|\b(?:kal|aaj|parso|subah|dopahar|shaam)\s+(?:nahi|\u0928\u0939\u0940\u0902|\u0b87\u0bb2\u0bcd\u0bb2\u0bc8)\b"
 NEGATED_CANCEL = r"\b(?:don't|dont|do not|not)\s+(?:want to\s+)?(?:cancel|return|send back)\b|\bnot asking to (?:cancel|return)\b"
 NEGATED_PREPAID = r"\b(?:don't|dont|do not|not)\s+(?:want to\s+|need to\s+)?(?:pay online|pay now|use upi|prepaid)\b|\bno\s+(?:upi|online payment)\b"
@@ -144,6 +144,12 @@ async def handle(c, text, tms):
         c.pop("when", None)
         return reply("when")
     if has(text, NEGATED_CANCEL) or has(text, NEGATED_PREPAID): return reply("steer")
+
+    # Resolve a standalone rejection of the exact pending proposal before the
+    # broader cancellation intent patterns can reinterpret Tamil "வேண்டாம்".
+    if c.get("pending") and has(text, NO):
+        c.update(pending=None, when={}, draft={})
+        return reply("when")
 
     def propose(action, body):
         c["pending"] = {"action": action, "body": body}

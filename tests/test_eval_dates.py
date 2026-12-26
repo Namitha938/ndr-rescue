@@ -1,7 +1,8 @@
 from datetime import date
+import asyncio
 
 from app import agent
-from scripts.eval import check_case
+from scripts.eval import FakeTMS, check_case
 
 
 SAMPLE = {
@@ -16,6 +17,16 @@ SAMPLE = {
     ],
     "gold": {"action": "reattempt", "day_offset": 2, "slot": "evening"},
 }
+
+
+def test_fake_tms_returns_the_application_pincode_contract():
+    async def scenario():
+        accepted = await FakeTMS().call("GET", "/v1/pincodes/560001")
+        rejected = await FakeTMS(rejected_pin="560002").call("GET", "/v1/pincodes/560002")
+        assert accepted == {"pincode": "560001", "valid": True, "serviceable": True}
+        assert rejected == {"pincode": "560002", "valid": False, "serviceable": False}
+
+    asyncio.run(scenario())
 
 
 def test_evaluator_explicit_reference_date_makes_case_deterministic():

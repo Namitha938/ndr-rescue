@@ -8,7 +8,7 @@ Run date: 2026-12-25. Source documentation: the Dellivery Pilot ZIP points to th
 - **Synthetic sandbox:** the write operations below were performed against synthetic records in dedicated sandbox tenants. They are sandbox evidence only.
 - **Production TMS:** the specific live AWB remains unverified. An unauthenticated read against the documented sandbox endpoint returned HTTP 401 because local TMS credentials were unavailable. No production writeback success or failure is claimed.
 
-## Verified contract
+## Documented API contract
 
 Authentication is `Authorization: Bearer <key>`. The tenant endpoint is `POST /v1/sandbox/tenants` with `{"name": ...}`; its response included `api_key`, `tenant_id`, and `ndr_events`.
 
@@ -16,7 +16,7 @@ Authentication is `Authorization: Bearer <key>`. The tenant endpoint is `POST /v
 |---|---|
 | Open NDRs | `GET /v1/ndr?status=open&page=1&per_page=50` |
 | One NDR | `GET /v1/ndr?awb={awb}` |
-| Shipment state | `GET /v1/shipments/{awb}` |
+| Shipment state | `GET /v1/shipments/{awb}` for shipment status and timeline |
 | Pincode | `GET /v1/pincodes/{pincode}` |
 | Reattempt | `POST /v1/shipments/{awb}/reattempt` with `date`, `slot`, and `note` |
 | Address | `POST /v1/shipments/{awb}/address` with `line1`, `landmark`, `city`, and `pincode` |
@@ -27,7 +27,18 @@ Authentication is `Authorization: Bearer <key>`. The tenant endpoint is `POST /v
 
 The NDR list response keys were `data`, `next_page`, `page`, `per_page`, and `total`. Pages 1 and 2 each returned 50 rows from a total of 2,000; their `next_page` values were 2 and 3. NDR-by-AWB returned an NDR object with shipment, customer, address, item, and reason fields. Shipment reads returned `address`, `awb`, `brand`, `cod_amount`, `next_attempt`, `opted_out`, `payment_mode`, `status`, and `timeline` (with `payment_link` also present after prepaid conversion).
 
-Pincode `110016` returned `{"pincode":"110016","valid":true,"serviceable":true}`. TMS docs specify a 30 requests/minute per-key limit, HTTP 429 with `Retry-After`, retries for 5xx, an `Idempotency-Key` request header, and no Sunday reattempts.
+Pincode `110016` returned `{"pincode":"110016","valid":true,"serviceable":true}`. The official sandbox documentation specifies a limit of 30 requests per minute per key, HTTP 429 with `Retry-After`, retries for 5xx, and `Idempotency-Key` support for writes.
+
+### Reattempt request constraints
+
+- The documented request is `POST /v1/shipments/{awb}/reattempt` with `date`, `slot`, and `note`.
+- Allowed slot values are `morning`, `afternoon`, and `evening`.
+- The requested date must be today through three days ahead in India Standard Time (IST), excluding Sunday.
+- `GET /v1/shipments/{awb}` is the documented shipment readback path for status and timeline.
+
+### Undocumented response semantics
+
+The documentation and sandbox observations available here do not define the JSON structure of `next_attempt`, its date or slot field names/types, or timezone semantics for a returned attempt. The sandbox record below observed `REATTEMPT_SCHEDULED`, but does not establish a complete set of allowed status values. No documented rule establishes how to compare a requested date/slot with `next_attempt`; therefore reattempt date/slot readback remains `UNVERIFIED`.
 
 ## Idempotency contract boundary
 

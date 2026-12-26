@@ -181,6 +181,44 @@ def test_standalone_hindi_yes_confirms_only_the_pending_reattempt(monkeypatch):
     asyncio.run(scenario())
 
 
+def test_hindi_reattempt_opaque_readback_returns_pending_review_message(monkeypatch):
+    monkeypatch.setattr(agent, "today", lambda: date(2026, 12, 27))  # Sunday
+
+    class OpaqueReattemptReadbackTMS(FakeTMS):
+        async def write(self, ndr, action, body):
+            self.writes.append((action, body))
+            return WriteResult(
+                VerificationStatus.UNVERIFIED,
+                "reattempt_date_slot_shape_undocumented",
+            )
+
+    conversation = {
+        "ndr": {"ndr_id": "N-HI-OPAQUE", "awb": "AWB-HI-OPAQUE", "address": {"city": "Delhi"}},
+        "lang": "en",
+        "status": "open",
+        "pending": None,
+    }
+    tms = OpaqueReattemptReadbackTMS()
+    request = (
+        "\u092e\u0941\u091d\u0947 \u0938\u094b\u092e\u0935\u093e\u0930 "
+        "\u0938\u0941\u092c\u0939 \u0921\u093f\u0932\u0940\u0935\u0930\u0940 "
+        "\u091a\u093e\u0939\u093f\u090f\u0964"
+    )
+
+    async def scenario():
+        await handle(conversation, request, tms)
+        response = await handle(conversation, "\u0939\u093e\u0901", tms)
+        assert response == [agent.say("pending", "hi")]
+        assert conversation["status"] == "human"
+        assert conversation["human_reason"] == "tms_write_unverified"
+        assert conversation["tms_write_reason"] == "reattempt_date_slot_shape_undocumented"
+        assert conversation.get("outcome") is None
+        assert len(tms.writes) == 1
+        assert tms.writes[0][0] == "reattempt"
+
+    asyncio.run(scenario())
+
+
 def test_standalone_hindi_no_cancels_pending_reattempt_without_tms_write(monkeypatch):
     monkeypatch.setattr(agent, "today", lambda: date(2026, 12, 27))  # Sunday
     conversation = {
@@ -203,6 +241,117 @@ def test_standalone_hindi_no_cancels_pending_reattempt_without_tms_write(monkeyp
         assert conversation["pending"] is None
         assert conversation["when"] == {}
         assert any("\u0900" <= character <= "\u097f" for character in response[0])
+        assert tms.writes == []
+
+    asyncio.run(scenario())
+
+
+def test_standalone_tamil_yes_confirms_pending_action_only(monkeypatch):
+    monkeypatch.setattr(agent, "today", lambda: date(2026, 12, 27))
+    conversation = {
+        "ndr": {"ndr_id": "N-TA-YES", "awb": "AWB-TA-YES", "address": {"city": "Chennai"}},
+        "lang": "en", "status": "open", "pending": None,
+    }
+    tms = FakeTMS()
+
+    async def scenario():
+        await handle(conversation, "Monday morning", tms)
+        assert conversation["pending"]["action"] == "reattempt"
+        response = await handle(conversation, "\u0b86\u0bae\u0bcd", tms)
+        assert conversation["status"] == "resolved"
+        assert any("\u0b80" <= char <= "\u0bff" for char in response[0])
+        assert [action for action, _ in tms.writes] == ["reattempt"]
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("negative", ["\u0b87\u0bb2\u0bcd\u0bb2\u0bc8", "\u0ba4\u0bb5\u0bb1\u0bc1", "\u0bb5\u0bc7\u0ba3\u0bcd\u0b9f\u0bbe\u0bae\u0bcd", "\u0b9a\u0bb0\u0bbf\u0baf\u0bbf\u0bb2\u0bcd\u0bb2\u0bc8"])
+def test_tamil_negative_confirmation_cancels_pending_without_tms_write(monkeypatch, negative):
+    monkeypatch.setattr(agent, "today", lambda: date(2026, 12, 27))
+    conversation = {
+        "ndr": {"ndr_id": "N-TA-NO", "awb": "AWB-TA-NO", "address": {"city": "Chennai"}},
+        "lang": "en", "status": "open", "pending": None,
+    }
+    tms = FakeTMS()
+
+    async def scenario():
+        await handle(conversation, "Monday morning", tms)
+        assert conversation["pending"]["action"] == "reattempt"
+        await handle(conversation, negative, tms)
+        assert conversation["pending"] is None
+        assert conversation["when"] == {}
+        assert tms.writes == []
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize(
+    ("weekday", "today_date", "expected_date", "slot"),
+    [
+        ("\u0ba4\u0bbf\u0b99\u0bcd\u0b95\u0bb3\u0bcd", date(2026, 12, 27), "2026-12-28", "morning"),
+        ("\u0b9a\u0bc6\u0bb5\u0bcd\u0bb5\u0bbe\u0baf\u0bcd", date(2026, 12, 27), "2026-12-29", "afternoon"),
+        ("\u0baa\u0bc1\u0ba4\u0ba9\u0bcd", date(2026, 12, 27), "2026-12-30", "evening"),
+        ("\u0bb5\u0bbf\u0baf\u0bbe\u0bb4\u0ba9\u0bcd", date(2026, 12, 28), "2026-12-31", "morning"),
+        ("\u0bb5\u0bc6\u0bb3\u0bcd\u0bb3\u0bbf", date(2026, 12, 31), "2027-01-01", "afternoon"),
+    ],
+)
+def test_tamil_weekday_and_each_slot_map_to_valid_reattempt(
+    monkeypatch, weekday, today_date, expected_date, slot,
+):
+    monkeypatch.setattr(agent, "today", lambda: today_date)
+    conversation = {
+        "ndr": {"ndr_id": "N-TA-DATE", "awb": "AWB-TA-DATE", "address": {"city": "Chennai"}},
+        "lang": "en", "status": "open", "pending": None,
+    }
+    tms = FakeTMS()
+
+    async def scenario():
+        await handle(conversation, f"{weekday} {slot}", tms)
+        assert conversation["pending"]["body"]["date"] == expected_date
+        assert conversation["pending"]["body"]["slot"] == slot
+        assert tms.writes == []
+
+    asyncio.run(scenario())
+
+
+def test_tamil_ambiguous_confirmation_does_not_write_or_clear_pending(monkeypatch):
+    monkeypatch.setattr(agent, "today", lambda: date(2026, 12, 27))
+    conversation = {
+        "ndr": {"ndr_id": "N-TA-UNCLEAR", "awb": "AWB-TA-UNCLEAR", "address": {"city": "Chennai"}},
+        "lang": "en", "status": "open", "pending": None,
+    }
+    tms = FakeTMS()
+
+    async def scenario():
+        await handle(conversation, "Monday morning", tms)
+        pending = conversation["pending"]
+        await handle(conversation, "\u0b86\u0bae\u0bcd \u0b87\u0bb0\u0bc1\u0b95\u0bcd\u0b95\u0bb2\u0bbe\u0bae\u0bcd", tms)
+        assert conversation["pending"] == pending
+        assert tms.writes == []
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize(
+    ("today_date", "weekday"),
+    [
+        (date(2026, 12, 25), "\u0b9e\u0bbe\u0baf\u0bbf\u0bb1\u0bc1"),
+        (date(2026, 12, 28), "\u0b9a\u0ba9\u0bbf"),
+    ],
+)
+def test_tamil_sunday_and_out_of_range_weekdays_are_rejected(monkeypatch, today_date, weekday):
+    monkeypatch.setattr(agent, "today", lambda: today_date)
+    conversation = {
+        "ndr": {"ndr_id": "N-TA-INVALID", "awb": "AWB-TA-INVALID", "address": {"city": "Chennai"}},
+        "lang": "en", "status": "open", "pending": None,
+    }
+    tms = FakeTMS()
+
+    async def scenario():
+        response = await handle(conversation, f"{weekday} morning", tms)
+        assert conversation["pending"] is None
+        assert conversation["when"] == {"slot": "morning"}
+        assert any("\u0b80" <= char <= "\u0bff" for char in response[0])
         assert tms.writes == []
 
     asyncio.run(scenario())
