@@ -50,6 +50,70 @@ def test_four_language_reattempt_confirmation(lang, customer_text, confirmation,
     asyncio.run(scenario())
 
 
+def test_reattempt_collects_morning_then_saturday_without_repeating_question(monkeypatch):
+    monkeypatch.setattr(agent, "today", lambda: date(2026, 12, 25))  # Friday
+    conversation = {
+        "ndr": {"ndr_id": "N-SAT", "awb": "AWB-SAT", "address": {"city": "Chennai"}},
+        "lang": "en",
+        "status": "open",
+        "pending": None,
+    }
+    tms = FakeTMS()
+
+    async def scenario():
+        initial = await handle(conversation, "sure", tms)
+        assert "Which day" in initial[0]
+
+        slot_prompt = await handle(conversation, "morning", tms)
+        assert "Which day" in slot_prompt[0]
+        assert conversation["when"] == {"slot": "morning"}
+        assert tms.writes == []
+
+        confirmation_prompt = await handle(conversation, "Saturday", tms)
+        assert "2026-12-26, morning" in confirmation_prompt[0]
+        assert conversation["pending"] == {
+            "action": "reattempt",
+            "body": {
+                "date": "2026-12-26",
+                "slot": "morning",
+                "note": "confirmed by customer on chat",
+            },
+        }
+        assert tms.writes == []
+
+        await handle(conversation, "yes", tms)
+        assert tms.writes == [
+            ("reattempt", {
+                "date": "2026-12-26",
+                "slot": "morning",
+                "note": "confirmed by customer on chat",
+            })
+        ]
+
+    asyncio.run(scenario())
+
+
+def test_named_sunday_is_still_rejected_and_keeps_collected_slot(monkeypatch):
+    monkeypatch.setattr(agent, "today", lambda: date(2026, 12, 25))  # Friday
+    conversation = {
+        "ndr": {"ndr_id": "N-SUN", "awb": "AWB-SUN", "address": {"city": "Chennai"}},
+        "lang": "en",
+        "status": "open",
+        "pending": None,
+        "when": {"slot": "morning"},
+    }
+    tms = FakeTMS()
+
+    async def scenario():
+        response = await handle(conversation, "Sunday", tms)
+        assert "Which day" in response[0]
+        assert conversation["when"] == {"slot": "morning"}
+        assert conversation["pending"] is None
+        assert tms.writes == []
+
+    asyncio.run(scenario())
+
+
 @pytest.mark.parametrize(
     ("lang", "stop_text", "abuse_text"),
     [

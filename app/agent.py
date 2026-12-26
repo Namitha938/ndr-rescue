@@ -17,6 +17,12 @@ ADDR = r"address|pin ?code|flat|house|plot|sector|lane|road|nagar|apartment|near
 
 # A confirmation is a standalone answer. Do not act on "yes, if ..." or other
 # qualified text, and recognize complete affirmative phrases in all languages.
+WEEKDAYS = [
+    (0, r"\bmon(?:day)?\b"), (1, r"\btue(?:sday)?\b"),
+    (2, r"\bwed(?:nesday)?\b"), (3, r"\bthu(?:rsday)?\b"),
+    (4, r"\bfri(?:day)?\b"), (5, r"\bsat(?:urday)?\b"),
+    (6, r"\bsun(?:day)?\b"),
+]
 YES = r"^\s*(?:yes\s*,?\s*correct|yeah\s*,?\s*correct|yes|yeah|ok(?:ay)?|correct|confirm|haa?n|ji|sahi|theek|haan sahi hai|\u0939\u093e\u0901\s*,?\s*\u0938\u0939\u0940\s+\u0939\u0948|\u0b86\u0bae\u0bcd\s*,?\s*\u0b9a\u0bb0\u0bbf)\s*[,.!?]*\s*$"
 NO = r"^\s*(?:no|nope|nahi|galat|wrong|\u0928\u0939\u0940\u0902|\u0917\u0932\u0924|\u0b87\u0bb2\u0bcd\u0bb2\u0bc8|\u0ba4\u0bb5\u0bb1\u0bc1)\s*[,.!?]*\s*$"
 NEGATED_DATE_OR_SLOT = r"\b(?:not|can't|cannot|don't|dont|do not)\s+(?:(?:do|come|make it|deliver|for)\s+)?(?:today|tomorrow|tmrw|aaj|kal|parso|morning|afternoon|evening|subah|dopahar|shaam)\b|\b(?:nahi|\u0928\u0939\u0940\u0902|\u0b87\u0bb2\u0bcd\u0bb2\u0bc8)\s+(?:kal|aaj|parso|subah|dopahar|shaam)\b|\b(?:kal|aaj|parso|subah|dopahar|shaam)\s+(?:nahi|\u0928\u0939\u0940\u0902|\u0b87\u0bb2\u0bcd\u0bb2\u0bc8)\b"
@@ -175,17 +181,22 @@ async def handle(c, text, tms):
             return reply("human")
         return propose("address", {**{k: d[k].strip() for k in ("line1", "landmark", "pincode")}, "city": city.strip()})
 
+    today_date = today()
     day = next((n for n, p in DAYS if has(text, p)), None)
+    if day is None:
+        weekday = next((n for n, p in WEEKDAYS if has(text, p)), None)
+        if weekday is not None:
+            day = (weekday - today_date.weekday()) % 7
     slot = next((s for s, p in SLOTS if has(text, p)), None)
     if has(text, CANCEL): return propose("rto", {"reason": "customer cancelled or refused"})
     if has(text, PREPAID): return propose("payment-mode", {"mode": "prepaid"})
     if day is not None or slot:
         w = c.setdefault("when", {})
-        if day is not None: w["date"] = str(today() + timedelta(days=day))
+        if day is not None: w["date"] = str(today_date + timedelta(days=day))
         if slot: w["slot"] = slot
         if len(w) < 2: c["pending"] = None; return reply("when")
         date = datetime.fromisoformat(w["date"]).date()
-        if date.weekday() == 6 or not 0 <= (date - today()).days <= 3:
+        if date.weekday() == 6 or not 0 <= (date - today_date).days <= 3:
             del w["date"]; c["pending"] = None; return reply("when")
         return propose("reattempt", {**w, "note": "confirmed by customer on chat"})
     p = c.get("pending")
